@@ -24,6 +24,29 @@ ENV KIND_DEFAULT_VERSION=v1.32.3
 
 RUN apk add --no-cache openssh-server bash openssh-server-pam
 
+# Cache the images k3d pulls on every cluster creation (k3s, k3d tools and the
+# k3d load balancer). They are loaded by entrypoint.sh, so starting a session
+# needs no registry access and skips a 30-60s network round-trip.
+ARG K3D_VERSION=5.8.3
+ARG K3S_VERSION=v1.31.5-k3s1
+
+# Bake the k3d CLI as well. The entrypoint used to download it from GitHub on
+# every session start, which took ~18s before the cluster could even be created.
+RUN TAG="v${K3D_VERSION}" bash /usr/local/bin/k3d-install.sh && k3d --version
+
+RUN apk add --no-cache skopeo && \
+    mkdir -p /opt/ckx-images && \
+    for img in \
+      "ghcr.io/k3d-io/k3d-tools:${K3D_VERSION}" \
+      "ghcr.io/k3d-io/k3d-proxy:${K3D_VERSION}" \
+      "rancher/k3s:${K3S_VERSION}"; do \
+      name=$(echo "$img" | tr '/:' '__'); \
+      echo "Caching $img"; \
+      skopeo copy --retry-times 3 --dest-compress \
+        "docker://$img" "docker-archive:/opt/ckx-images/${name}.tar:$img"; \
+    done && \
+    ls -lh /opt/ckx-images
+
 RUN ssh-keygen -A
 
 # allow root ssh login without password 
