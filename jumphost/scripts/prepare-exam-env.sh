@@ -93,8 +93,12 @@ done
 
 echo "API server is ready"
 
-#Run setup scripts
-for script in /tmp/exam-assets/scripts/setup/q*_setup.sh; do $script; done
+#Run setup scripts (labs without any still get an archive with an empty
+#scripts directory, so guard the glob)
+for script in /tmp/exam-assets/scripts/setup/q*_setup.sh; do
+  [ -f "$script" ] || continue
+  $script
+done
 
 log "Exam environment preparation completed successfully"
 exit 0 
