@@ -49,6 +49,17 @@ async function provisionForExam(sessionId, examId, nodeCount = 1) {
   const startedAt = Date.now();
   let env;
 
+  // Distinct from PREPARING (cluster + lab setup): this covers the session
+  // containers coming up. The browser uses it to show which step it is on.
+  try {
+    await redisClient.persistExamStatus(examId, 'PROVISIONING');
+  } catch (statusError) {
+    logger.warn(`Could not set PROVISIONING status for exam ${examId}`, {
+      examId,
+      error: statusError.message
+    });
+  }
+
   try {
     env = await provider.createSession({
       sessionId,

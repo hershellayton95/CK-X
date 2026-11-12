@@ -398,12 +398,26 @@ async function getExamStatus(req, res) {
       });
     }
 
-    // Return the exam status and any additional info
+    // Return the exam status and any additional info. `phase` lets the browser
+    // describe the step it is waiting on instead of a single generic message.
+    const phase = examStatus === 'READY'
+      ? 'ready'
+      : (examStatus === 'PROVISIONING' || examStatus === 'CREATED')
+        ? 'containers'
+        : 'cluster';
+
+    const message = phase === 'ready'
+      ? 'Exam environment is ready'
+      : phase === 'containers'
+        ? 'Starting session containers'
+        : 'Creating Kubernetes cluster and running lab setup';
+
     return res.status(200).json({
       id: examId,
       status: examStatus || 'UNKNOWN',
-      warmUpTimeInSeconds: examInfo.warmUpTimeInSeconds || 30,
-      message: examStatus === 'READY' ? 'Exam environment is ready' : 'Exam environment is being prepared'
+      phase,
+      warmUpTimeInSeconds: examInfo.warmUpTimeInSeconds || 180,
+      message
     });
   } catch (error) {
     logger.error('Error retrieving exam status', { error: error.message });

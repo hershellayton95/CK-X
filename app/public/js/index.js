@@ -51,8 +51,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                     
                     // Resume the candidate's own session after a refresh:
-                    // CREATED/PREPARING -> wait for it, READY -> go to the lab.
-                    if (data.status === 'CREATED' || data.status === 'PREPARING') {
+                    // CREATED/PROVISIONING/PREPARING -> wait for it, READY -> go to the lab.
+                    if (data.status === 'CREATED' || data.status === 'PROVISIONING' || data.status === 'PREPARING') {
                         console.log('Active session is being prepared, resuming...');
                         showLoadingOverlay();
                         updateLoadingMessage('Preparing lab environment...');
@@ -457,8 +457,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 localStorage.setItem('currentExamId', data.id);
                 
                 // Start polling for status
-                const warmUpTime = data.warmUpTimeInSeconds || 30;
-                updateLoadingMessage(`Preparing your lab environment (${warmUpTime}s estimated)`);
+                updateLoadingMessage('Preparing your lab environment...');
                 
                 // Poll for exam status until it's ready
                 return pollExamStatus(data.id);
@@ -532,11 +531,26 @@ document.addEventListener('DOMContentLoaded', function() {
                         return;
                     }
                     
-                    // Calculate progress based on warm-up time
+                    // Calculate progress from the reported preparation phase:
+                    // containers first, then cluster creation + lab setup.
                     const elapsedTime = (Date.now() - startTime) / 1000;
-                    const progress = Math.min((elapsedTime / warmUpTimeInSeconds) * 100, 95);
+                    const phase = data.phase || (data.status === 'PROVISIONING' ? 'containers' : 'cluster');
+                    let progress;
+                    let message;
+
+                    if (phase === 'containers') {
+                        progress = Math.min((elapsedTime / 35) * 30, 30);
+                        message = 'Starting session containers...';
+                    } else {
+                        // The warm-up hint includes container startup; the cluster
+                        // and setup scripts take roughly 60% of it.
+                        const clusterElapsed = Math.max(elapsedTime - 35, 0);
+                        progress = Math.min(30 + (clusterElapsed / (warmUpTimeInSeconds * 0.6)) * 65, 95);
+                        message = 'Creating Kubernetes cluster and running lab setup...';
+                    }
+
                     updateProgressBar(progress);
-                    updateLoadingMessage(data.message || 'Preparing lab environment...');
+                    updateLoadingMessage(`${message} (${Math.floor(elapsedTime)}s)`);
                     
                     // Continue polling
                     setTimeout(poll, pollInterval);
@@ -577,7 +591,7 @@ document.addEventListener('DOMContentLoaded', function() {
             localStorage.setItem('currentExamId', data.id);
             
             // Start polling for status
-            await pollExamStatus(data.id, data.warmUpTimeInSeconds || 30);
+            await pollExamStatus(data.id);
             
             // Redirect to exam page when ready
             window.location.href = `/exam.html?id=${data.id}`;
