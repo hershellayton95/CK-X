@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         showLoadingOverlay();
                         updateLoadingMessage('Preparing lab environment...');
                         updateExamInfo(data.info?.name || 'Unknown Exam');
-                        pollExamStatus(data.id).then(statusData => {
+                        watchExamStatus(data.id).then(statusData => {
                             if (statusData && statusData.status === 'READY') {
                                 window.location.href = `/exam.html?id=${data.id}`;
                             }
@@ -460,7 +460,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 updateLoadingMessage('Preparing your lab environment...');
                 
                 // Poll for exam status until it's ready
-                return pollExamStatus(data.id);
+                return watchExamStatus(data.id);
             })
             .then(() => {
                 // Redirect to the lab page after status is READY
@@ -503,55 +503,70 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('examInfo').textContent = info;
     }
 
+    function applyStatusPayload(data, startTime) {
+        // set warmup time in seconds
+        const warmUpTimeInSeconds = data.warmUpTimeInSeconds || 30;
+
+        if (data.status === 'READY') {
+            // Set progress to 100% when ready
+            updateProgressBar(100);
+            updateLoadingMessage('Lab environment is ready! Redirecting...');
+            return 'ready';
+        }
+
+        if (data.status === 'PREPARATION_FAILED' || data.status === 'CLEANUP_FAILED' || data.status === 'EVALUATION_FAILED') {
+            updateLoadingMessage(`Lab preparation failed (${data.status}).`);
+            return 'failed';
+        }
+
+        // Calculate progress from the reported preparation phase:
+        // containers first, then cluster creation + lab setup.
+        const elapsedTime = (Date.now() - startTime) / 1000;
+        const phase = data.phase || (data.status === 'PROVISIONING' ? 'containers' : 'cluster');
+        let progress;
+        let message;
+
+        if (phase === 'containers') {
+            progress = Math.min((elapsedTime / 35) * 30, 30);
+            message = 'Starting session containers...';
+        } else {
+            // The warm-up hint includes container startup; the cluster
+            // and setup scripts take roughly 60% of it.
+            const clusterElapsed = Math.max(elapsedTime - 35, 0);
+            progress = Math.min(30 + (clusterElapsed / (warmUpTimeInSeconds * 0.6)) * 65, 95);
+            message = 'Creating Kubernetes cluster and running lab setup...';
+        }
+
+        updateProgressBar(progress);
+        updateLoadingMessage(`${message} (${Math.floor(elapsedTime)}s)`);
+        return 'pending';
+    }
+
     async function pollExamStatus(examId) {
         const startTime = Date.now();
         const pollInterval = 1000; // Poll every 1 second
-        
+
         return new Promise((resolve, reject) => {
             const poll = async () => {
                 try {
                     const response = await fetch(`/facilitator/api/v1/exams/${examId}/status`);
+                    if (!response.ok) {
+                        throw new Error(`Status request failed (${response.status})`);
+                    }
                     const data = await response.json();
-                    
-                    // set warmup time in seconds
-                    const warmUpTimeInSeconds = data.warmUpTimeInSeconds || 30;
+                    const state = applyStatusPayload(data, startTime);
 
-                    if (data.status === 'READY') {
-                        // Set progress to 100% when ready
-                        updateProgressBar(100);
-                        updateLoadingMessage('Lab environment is ready! Redirecting...');
+                    if (state === 'ready') {
                         // Wait a moment for the user to see the 100% progress
                         setTimeout(() => resolve(data), 1000);
                         return;
                     }
 
-                    if (data.status === 'PREPARATION_FAILED' || data.status === 'CLEANUP_FAILED' || data.status === 'EVALUATION_FAILED') {
-                        updateLoadingMessage(`Lab preparation failed (${data.status}).`);
+                    if (state === 'failed') {
                         setTimeout(() => reject(new Error(data.message || `Lab preparation failed (${data.status})`)), 500);
                         return;
                     }
-                    
-                    // Calculate progress from the reported preparation phase:
-                    // containers first, then cluster creation + lab setup.
-                    const elapsedTime = (Date.now() - startTime) / 1000;
-                    const phase = data.phase || (data.status === 'PROVISIONING' ? 'containers' : 'cluster');
-                    let progress;
-                    let message;
 
-                    if (phase === 'containers') {
-                        progress = Math.min((elapsedTime / 35) * 30, 30);
-                        message = 'Starting session containers...';
-                    } else {
-                        // The warm-up hint includes container startup; the cluster
-                        // and setup scripts take roughly 60% of it.
-                        const clusterElapsed = Math.max(elapsedTime - 35, 0);
-                        progress = Math.min(30 + (clusterElapsed / (warmUpTimeInSeconds * 0.6)) * 65, 95);
-                        message = 'Creating Kubernetes cluster and running lab setup...';
-                    }
-
-                    updateProgressBar(progress);
-                    updateLoadingMessage(`${message} (${Math.floor(elapsedTime)}s)`);
-                    
                     // Continue polling
                     setTimeout(poll, pollInterval);
                 } catch (error) {
@@ -562,8 +577,71 @@ document.addEventListener('DOMContentLoaded', function() {
                     setTimeout(poll, pollInterval);
                 }
             };
-            
+
             poll();
+        });
+    }
+
+    function watchExamStatus(examId) {
+        if (typeof EventSource === 'undefined') {
+            return pollExamStatus(examId);
+        }
+
+        return new Promise((resolve, reject) => {
+            const startTime = Date.now();
+            const source = new EventSource(`/facilitator/api/v1/exams/${examId}/events`);
+            let settled = false;
+            let readySeen = false;
+            let lastPayload = null;
+            let ticker = null;
+
+            const finish = (fn, value) => {
+                if (settled) return;
+                settled = true;
+                if (ticker) {
+                    clearInterval(ticker);
+                    ticker = null;
+                }
+                source.close();
+                fn(value);
+            };
+
+            // SSE only emits on change; refresh the elapsed-time progress locally.
+            ticker = setInterval(() => {
+                if (lastPayload) applyStatusPayload(lastPayload, startTime);
+            }, 1000);
+
+            source.onmessage = (event) => {
+                let data;
+                try {
+                    data = JSON.parse(event.data);
+                } catch (error) {
+                    return;
+                }
+                lastPayload = data;
+                const state = applyStatusPayload(data, startTime);
+
+                if (state === 'ready') {
+                    readySeen = true;
+                    setTimeout(() => finish(resolve, data), 1000);
+                } else if (state === 'failed') {
+                    setTimeout(() => finish(reject, new Error(data.message || `Lab preparation failed (${data.status})`)), 500);
+                }
+            };
+
+            source.onerror = () => {
+                // A normal close after READY may surface as an error first.
+                if (settled || readySeen) return;
+                source.close();
+                if (ticker) {
+                    clearInterval(ticker);
+                    ticker = null;
+                }
+                pollExamStatus(examId).then(
+                    (data) => { if (!settled) { settled = true; resolve(data); } },
+                    (error) => { if (!settled) { settled = true; reject(error); } }
+                );
+            };
         });
     }
 
@@ -591,7 +669,7 @@ document.addEventListener('DOMContentLoaded', function() {
             localStorage.setItem('currentExamId', data.id);
             
             // Start polling for status
-            await pollExamStatus(data.id);
+            await watchExamStatus(data.id);
             
             // Redirect to exam page when ready
             window.location.href = `/exam.html?id=${data.id}`;

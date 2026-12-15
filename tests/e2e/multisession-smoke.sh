@@ -342,6 +342,35 @@ check_proxy_isolation() {
   echo '  proxy network and facilitator configuration are isolated'
 }
 
+check_sse_progress() {
+  local exam=$1 jar=$2 label=$3 out="$tmp/sse-$3.txt"
+  timeout 8 curl -sS -N -b "$jar" \
+    "$BASE_URL/facilitator/api/v1/exams/$exam/events" > "$out" || true
+  grep -q '^data: ' "$out" || { echo "$label SSE produced no data frames"; return 1; }
+  python3 - "$out" <<'PY'
+import json, sys
+frames = [line[len('data: '):] for line in open(sys.argv[1]) if line.startswith('data: ')]
+assert frames, 'no SSE data frames'
+for frame in frames:
+    payload = json.loads(frame)
+    assert payload.get('id'), payload
+    assert payload.get('status'), payload
+    assert payload.get('phase') in ('containers', 'cluster', 'ready'), payload
+print(f'  {len(frames)} SSE frame(s): {", ".join(json.loads(f)["status"] for f in frames)}')
+PY
+}
+
+check_sse_closes_on_ready() {
+  local exam=$1 jar=$2 label=$3 out="$tmp/sse-close-$3.txt" start rc
+  start=$(date +%s)
+  timeout 10 curl -sS -N -b "$jar" \
+    "$BASE_URL/facilitator/api/v1/exams/$exam/events" > "$out" && rc=0 || rc=$?
+  [ "$rc" -eq 0 ] || { echo "$label SSE did not close after READY (curl $rc)"; return 1; }
+  [ "$(( $(date +%s) - start ))" -le 5 ] || { echo "$label SSE close was too slow"; return 1; }
+  grep -q '"status":"READY"' "$out" || { echo "$label SSE did not report READY"; return 1; }
+  echo "  $label SSE closed after READY"
+}
+
 check_assets_and_questions() {
   local exam=$1 jar=$2 label=$3 assets="$tmp/assets-$3.tar.gz" questions="$tmp/questions-$3.json" code
   code=$(curl -sS -o "$assets" -w '%{http_code}' -H "X-Internal-Token: $INTERNAL_TOKEN" \
@@ -417,6 +446,8 @@ if [ "$E2E_FAULT_AFTER_CREATE" = 1 ]; then
   echo 'FAULT INJECTION: exiting after create; cleanup must still remove both sessions'
   exit 1
 fi
+
+check_sse_progress "$exam1" "$jar1" cka-001
 
 wait_ready "$exam1" "$jar1" cka-001
 wait_ready "$exam2" "$jar2" ckad-003
@@ -508,6 +539,7 @@ echo '== MCQ lab (skipClusterSetup) =='
 jar3="$tmp/jar3"
 create_lab kcna-001 "$jar3"; exam3=$CREATED_EXAM
 wait_ready "$exam3" "$jar3" kcna-001
+check_sse_closes_on_ready "$exam3" "$jar3" kcna-001
 check_assets_and_questions "$exam3" "$jar3" kcna-001
 
 # The session registry must not be stuck in CREATED when no cluster is needed.
