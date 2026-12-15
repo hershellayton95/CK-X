@@ -291,6 +291,39 @@ check_containers() {
   [ "$count" -eq 4 ] || { echo "$label expected 4 containers, got $count"; return 1; }
 }
 
+check_proxy_isolation() {
+  local sid1=$1 sid2=$2 members
+  echo '== docker socket proxy isolation =='
+  members=$(docker network inspect ckx-docker-proxy \
+    --format '{{range .Containers}}{{.Name}} {{end}}')
+  echo "  members: $members"
+  echo "$members" | grep -q 'docker-socket-proxy' || {
+    echo 'docker-socket-proxy is not attached to ckx-docker-proxy'
+    return 1
+  }
+  echo "$members" | grep -q 'ckx-facilitator' || {
+    echo 'facilitator is not attached to ckx-docker-proxy'
+    return 1
+  }
+  if echo "$members" | grep -Eq "$sid1|$sid2"; then
+    echo 'a session container is attached to ckx-docker-proxy'
+    return 1
+  fi
+  docker inspect ckx-facilitator \
+    --format '{{range .Config.Env}}{{println .}}{{end}}' \
+    | grep -qx 'DOCKER_HOST=tcp://docker-socket-proxy:2375' || {
+    echo 'facilitator is not configured for the socket proxy'
+    return 1
+  }
+  if docker inspect ckx-facilitator \
+      --format '{{range .Mounts}}{{println .Source}}{{end}}' \
+      | grep -qx '/var/run/docker.sock'; then
+    echo 'facilitator still mounts the host Docker socket'
+    return 1
+  fi
+  echo '  proxy network and facilitator configuration are isolated'
+}
+
 check_assets_and_questions() {
   local exam=$1 jar=$2 label=$3 assets="$tmp/assets-$3.tar.gz" questions="$tmp/questions-$3.json" code
   code=$(curl -sS -o "$assets" -w '%{http_code}' -H "X-Internal-Token: $INTERNAL_TOKEN" \
@@ -378,6 +411,7 @@ sid1=$(json_field "$tmp/me-cka-001.json" sessionId)
 sid2=$(json_field "$tmp/me-ckad-003.json" sessionId)
 check_containers "$sid1" cka-001
 check_containers "$sid2" ckad-003
+check_proxy_isolation "$sid1" "$sid2"
 
 echo '== admin session list (after) =='
 curl -fsS -H "X-Admin-Token: $ADMIN_TOKEN" "$BASE_URL/facilitator/api/v1/sessions" | tee "$tmp/sessions-after.json"; echo
