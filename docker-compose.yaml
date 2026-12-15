@@ -276,7 +276,7 @@ services:
           cpus: "0.2"
           memory: 256M
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:3000"]
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:3000/api/v1/health"]
       interval: 10s
       timeout: 5s
       retries: 3
