@@ -66,8 +66,13 @@ async function createExam(examData, options = {}) {
     
     // Multiple-choice exams don't need a Kubernetes cluster: skip environment
     // preparation and mark the exam READY immediately (no warm-up wait)
+    let status = 'CREATED';
+    let message = 'Exam created successfully and environment preparation started';
+
     if (examData.config.skipClusterSetup) {
       await redisClient.persistExamStatus(examId, 'READY');
+      status = 'READY';
+      message = 'Exam created successfully';
       logger.info(`Exam ${examId} marked READY (skipClusterSetup - no cluster needed)`);
     } else {
       // Determine number of nodes required for the exam (default to 1 if not specified)
@@ -87,8 +92,8 @@ async function createExam(examData, options = {}) {
       success: true,
       data: {
         id: examId,
-        status: 'CREATED',
-        message: 'Exam created successfully and environment preparation started'
+        status,
+        message
       }
     };
   } catch (error) {
