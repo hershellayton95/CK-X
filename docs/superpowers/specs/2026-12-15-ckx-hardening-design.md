@@ -104,10 +104,19 @@ Move the working multisession smoke flow to `tests/e2e/multisession-smoke.sh`.
 - Add `tests/e2e/README.md` with prerequisites, invocation, expected duration,
   and cleanup.
 - Trap cleanup so failed runs remove sessions and managed stacks.
+- Default lifecycle: run against an already-running stack and clean only the
+  sessions this run created. Never run `docker compose down` against a
+  developer's stack by default.
+- Managed mode (`E2E_MANAGE_STACK=1`): start the root stack with test overrides
+  and ephemeral secrets, then `docker compose down -v` on exit. CI uses this
+  mode.
+- Managed mode creates `.env` from `.env.example` with test-only secrets and
+  does not touch an existing `.env`.
 
 Default to local execution. Add an optional `workflow_dispatch` job guarded by
-a self-hosted runner label (`ckx-e2e`). Hosted runners are not used for the full
-flow because privileged k3s is slow and flaky there.
+a self-hosted runner label (`ckx-e2e`). The job runs the harness in managed
+stack mode with ephemeral test secrets. Hosted runners are not used for the
+full flow because privileged k3s is slow and flaky there.
 
 ### 1.3 Redis durability
 
@@ -150,13 +159,18 @@ Tests:
 
 ### 2.1 Docker socket proxy
 
-Add `docker-socket-proxy` (pinned `tecnativa/docker-socket-proxy:0.3.0`) on the
-control network.
+Add `docker-socket-proxy` (pinned `tecnativa/docker-socket-proxy:0.3.0`) on a
+dedicated internal network, `ckx-docker-proxy`, shared only with the
+facilitator.
+
+Do not attach the proxy to `ckx-network` or `ckx-sessions`: candidate-accessible
+containers must not be able to reach the Docker API.
 
 Facilitator changes:
 
 - Remove `/var/run/docker.sock` mount.
 - Set `DOCKER_HOST=tcp://docker-socket-proxy:2375`.
+- Attach the facilitator to `ckx-docker-proxy` in addition to `ckx-network`.
 - Keep the process user as-is initially; revisit root only after the proxy
   works.
 - `depends_on` the proxy with a health condition.
@@ -171,27 +185,33 @@ Proxy changes:
 
 Verification gate: the full multisession E2E flow must pass through the proxy,
 including session container creation, inspection, network/volume handling, and
-removal. If Compose requires an API surface that cannot be safely allowed, stop
-and report; do not merge a partially working proxy. Fallback is an explicit
-trusted-host warning plus tightened socket permissions, documented as a known
-limitation.
+removal. Proxy work ships only after that passes. If Compose requires an API
+surface that cannot be safely allowed, do not merge a partially working proxy:
+merge preflight + threat documentation as Phase 2a, keep the direct socket
+mount, and record the limitation prominently. The proxy remains blocked work,
+not a shipped regression.
 
 ### 2.2 Host preflight
 
-Add `scripts/preflight.sh`, read-only:
+Add `scripts/preflight.sh`, read-only.
 
-- Docker CLI and Compose v2 present.
-- Docker daemon reachable.
-- Kernel modules available: `vxlan`, `br_netfilter`, `xt_comment`,
-  `xt_multiport`, `xt_addrtype`, conntrack/NAT modules.
-- Writable Docker socket path.
-- CPU and RAM against `MAX_SESSIONS` using the documented per-session budget.
-- In multisession production: `SESSION_SECRET` length >= 32 and
-  `INTERNAL_TOKEN` length >= 16.
-- Published port availability.
+Fatal checks:
 
-Fatal checks exit non-zero; resource warnings do not. Document it in
-`docs/multisession.md` and the README installation section.
+- Docker CLI and Compose v2 missing.
+- Docker daemon unreachable.
+- Docker socket path not writable by the invoking user.
+- Multisession production secrets missing or too short
+  (`SESSION_SECRET` < 32, `INTERNAL_TOKEN` < 16).
+- Required kernel modules missing when `MULTISESSION_ENABLED=true`.
+
+Warnings:
+
+- Published port `30080` already occupied; an existing stack may be running.
+- CPU or RAM below the documented budget for `MAX_SESSIONS`.
+- Kernel modules missing when multisession is disabled.
+
+The script exits non-zero on fatal checks and prints warnings without failing.
+Document it in `docs/multisession.md` and the README installation section.
 
 ### 2.3 Security docs
 
@@ -244,6 +264,8 @@ Tests:
 
 `compose-deploy.sh`:
 
+- Run `scripts/preflight.sh` before build; abort on fatal checks.
+  `--skip-preflight` overrides.
 - Replace unconditional `open` with OS/display detection:
   `xdg-open`, `open` on macOS, otherwise print the URL.
 - Replace fixed `sleep 15` / `sleep 30` waits with `docker compose up -d --wait`
@@ -274,8 +296,13 @@ Docs:
 
 ## Rollout
 
-Three pull requests, in order. Phase 2 does not merge unless the proxy passes
-the full E2E flow. Phase 3 can land independently if Phase 2 is blocked.
+Three pull requests, in order.
+
+- Phase 2a (preflight + threat docs) ships regardless.
+- Phase 2b (socket proxy) ships only if the full E2E flow passes through it.
+  If blocked, it stays out and the direct socket mount is documented as a
+  trusted-host limitation.
+- Phase 3 can land independently if proxy work is blocked.
 
 ## Decisions Left to the Builder
 
