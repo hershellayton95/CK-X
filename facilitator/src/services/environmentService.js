@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const sessionService = require('./sessionService');
 const jumphostService = require('./jumphostService');
 const redisClient = require('../utils/redisClient');
-const { getProvider } = require('./environment/provider');
+const providerModule = require('./environment/provider');
 const logger = require('../utils/logger');
 const metrics = require('../utils/sessionMetrics');
 const { machineHostname } = require('../utils/machineHostname');
@@ -43,7 +43,7 @@ async function provisionForExam(sessionId, examId, nodeCount = 1) {
     throw new Error(`Cannot provision environment: session ${sessionId} not found`);
   }
 
-  const provider = getProvider();
+  const provider = providerModule.getProvider();
   const vncPassword = generateVncPassword();
   const terminalPassword = generateTerminalPassword();
   const startedAt = Date.now();
@@ -130,7 +130,7 @@ async function provisionForExam(sessionId, examId, nodeCount = 1) {
 async function destroyForSession(session) {
   if (!session || !session.id) return;
 
-  const provider = getProvider();
+  const provider = providerModule.getProvider();
 
   try {
     await provider.destroySession(session);
@@ -153,7 +153,7 @@ async function destroyForSession(session) {
  * @returns {Promise<{removed: string[], kept: string[]}>}
  */
 async function reconcile() {
-  const provider = getProvider();
+  const provider = providerModule.getProvider();
   const sessions = await sessionService.listSessions();
   const result = await provider.reconcile(sessions.map(session => session.id));
 

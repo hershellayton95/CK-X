@@ -1,160 +1,177 @@
-/**
- * Tests for Jumphost Service
- * 
- * These tests verify that the jumphost service can properly
- * set up and clean up exam environments.
- */
+const { test, beforeEach, afterEach, mock } = require('node:test');
+const assert = require('node:assert/strict');
 
 const jumphostService = require('../src/services/jumphostService');
 const sshService = require('../src/services/sshService');
 const redisClient = require('../src/utils/redisClient');
+const remoteDesktopService = require('../src/services/remoteDesktopService');
+const logger = require('../src/utils/logger');
 
-// Mock dependencies
-jest.mock('../src/services/sshService');
-jest.mock('../src/utils/redisClient');
+function silenceLogger() {
+  for (const method of ['info', 'warn', 'error', 'debug']) {
+    mock.method(logger, method, () => {});
+  }
+}
 
-describe('Jumphost Service', () => {
-  beforeEach(() => {
-    // Clear all mocks before each test
-    jest.clearAllMocks();
+beforeEach(() => {
+  silenceLogger();
+  mock.method(sshService, 'executeCommand', async () => ({
+    exitCode: 0,
+    stdout: '',
+    stderr: ''
+  }));
+  mock.method(redisClient, 'persistExamStatus', async () => 'OK');
+  mock.method(remoteDesktopService, 'restartVncSession', async () => {});
+});
+
+afterEach(() => {
+  mock.restoreAll();
+});
+
+test('setupExamEnvironment prepares the environment and marks the exam READY', async () => {
+  sshService.executeCommand.mock.mockImplementationOnce(async () => ({
+    exitCode: 0,
+    stdout: 'Environment prepared successfully',
+    stderr: ''
+  }));
+
+  const result = await jumphostService.setupExamEnvironment('test-exam-id', 2);
+
+  assert.deepEqual(
+    redisClient.persistExamStatus.mock.calls.map(call => call.arguments),
+    [
+      ['test-exam-id', 'PREPARING'],
+      ['test-exam-id', 'READY']
+    ]
+  );
+  assert.equal(remoteDesktopService.restartVncSession.mock.callCount(), 1);
+  assert.deepEqual(
+    sshService.executeCommand.mock.calls[0].arguments,
+    ['prepare-exam-env 2 test-exam-id', {}]
+  );
+  assert.deepEqual(result, {
+    success: true,
+    message: 'Exam environment prepared successfully',
+    details: { stdout: 'Environment prepared successfully' }
+  });
+});
+
+test('setupExamEnvironment marks PREPARATION_FAILED when the jumphost command fails', async () => {
+  sshService.executeCommand.mock.mockImplementationOnce(async () => ({
+    exitCode: 1,
+    stdout: '',
+    stderr: 'Failed to prepare environment'
+  }));
+
+  const result = await jumphostService.setupExamEnvironment('test-exam-id');
+
+  assert.deepEqual(
+    redisClient.persistExamStatus.mock.calls.map(call => call.arguments),
+    [
+      ['test-exam-id', 'PREPARING'],
+      ['test-exam-id', 'PREPARATION_FAILED']
+    ]
+  );
+  assert.deepEqual(result, {
+    success: false,
+    error: 'Failed to prepare exam environment',
+    details: {
+      stdout: '',
+      stderr: 'Failed to prepare environment',
+      exitCode: 1
+    }
+  });
+});
+
+test('setupExamEnvironment marks PREPARATION_FAILED on unexpected errors', async () => {
+  sshService.executeCommand.mock.mockImplementationOnce(async () => {
+    throw new Error('Unexpected error');
   });
 
-  describe('setupExamEnvironment', () => {
-    it('should update exam status to PREPARING, execute the prepare command, and update status to READY on success', async () => {
-      // Mock successful SSH command execution
-      sshService.executeCommand.mockResolvedValueOnce({
-        exitCode: 0,
-        stdout: 'Environment prepared successfully',
-        stderr: ''
-      });
+  const result = await jumphostService.setupExamEnvironment('test-exam-id');
 
-      // Call the function
-      const result = await jumphostService.setupExamEnvironment('test-exam-id', 2);
-
-      // Verify Redis status updates
-      expect(redisClient.persistExamStatus).toHaveBeenCalledTimes(2);
-      expect(redisClient.persistExamStatus).toHaveBeenNthCalledWith(1, 'test-exam-id', 'PREPARING');
-      expect(redisClient.persistExamStatus).toHaveBeenNthCalledWith(2, 'test-exam-id', 'READY');
-
-      // Verify SSH command execution
-      expect(sshService.executeCommand).toHaveBeenCalledWith('prepare-exam-env 2');
-
-      // Verify result
-      expect(result).toEqual({
-        success: true,
-        message: 'Exam environment prepared successfully',
-        details: {
-          stdout: 'Environment prepared successfully'
-        }
-      });
-    });
-
-    it('should handle command execution failure', async () => {
-      // Mock failed SSH command execution
-      sshService.executeCommand.mockResolvedValueOnce({
-        exitCode: 1,
-        stdout: '',
-        stderr: 'Failed to prepare environment'
-      });
-
-      // Call the function
-      const result = await jumphostService.setupExamEnvironment('test-exam-id');
-
-      // Verify Redis status updates
-      expect(redisClient.persistExamStatus).toHaveBeenCalledTimes(2);
-      expect(redisClient.persistExamStatus).toHaveBeenNthCalledWith(1, 'test-exam-id', 'PREPARING');
-      expect(redisClient.persistExamStatus).toHaveBeenNthCalledWith(2, 'test-exam-id', 'PREPARATION_FAILED');
-
-      // Verify result
-      expect(result).toEqual({
-        success: false,
-        error: 'Failed to prepare exam environment',
-        details: {
-          stdout: '',
-          stderr: 'Failed to prepare environment',
-          exitCode: 1
-        }
-      });
-    });
-
-    it('should handle unexpected errors', async () => {
-      // Mock exception
-      const error = new Error('Unexpected error');
-      sshService.executeCommand.mockRejectedValueOnce(error);
-
-      // Call the function
-      const result = await jumphostService.setupExamEnvironment('test-exam-id');
-
-      // Verify Redis status updates
-      expect(redisClient.persistExamStatus).toHaveBeenCalledTimes(2);
-      expect(redisClient.persistExamStatus).toHaveBeenNthCalledWith(1, 'test-exam-id', 'PREPARING');
-      expect(redisClient.persistExamStatus).toHaveBeenNthCalledWith(2, 'test-exam-id', 'PREPARATION_FAILED');
-
-      // Verify result
-      expect(result).toEqual({
-        success: false,
-        error: 'Error preparing exam environment',
-        message: 'Unexpected error'
-      });
-    });
+  assert.deepEqual(
+    redisClient.persistExamStatus.mock.calls.map(call => call.arguments),
+    [
+      ['test-exam-id', 'PREPARING'],
+      ['test-exam-id', 'PREPARATION_FAILED']
+    ]
+  );
+  assert.deepEqual(result, {
+    success: false,
+    error: 'Error preparing exam environment',
+    message: 'Unexpected error'
   });
+});
 
-  describe('cleanupExamEnvironment', () => {
-    it('should update exam status to CLEANING_UP, execute the cleanup command, and update status to COMPLETED on success', async () => {
-      // Mock successful SSH command execution
-      sshService.executeCommand.mockResolvedValueOnce({
-        exitCode: 0,
-        stdout: 'Environment cleaned up successfully',
-        stderr: ''
-      });
+test('setupExamEnvironment targets per-session jumphost without restarting shared VNC', async () => {
+  const env = { jumphostHost: 'ckx-session-jumphost' };
+  sshService.executeCommand.mock.mockImplementationOnce(async () => ({
+    exitCode: 0,
+    stdout: 'ok',
+    stderr: ''
+  }));
 
-      // Call the function
-      const result = await jumphostService.cleanupExamEnvironment('test-exam-id');
+  const result = await jumphostService.setupExamEnvironment('exam-1', 1, { env });
 
-      // Verify Redis status updates
-      expect(redisClient.persistExamStatus).toHaveBeenCalledTimes(2);
-      expect(redisClient.persistExamStatus).toHaveBeenNthCalledWith(1, 'test-exam-id', 'CLEANING_UP');
-      expect(redisClient.persistExamStatus).toHaveBeenNthCalledWith(2, 'test-exam-id', 'COMPLETED');
+  assert.equal(result.success, true);
+  assert.equal(remoteDesktopService.restartVncSession.mock.callCount(), 0);
+  assert.deepEqual(
+    sshService.executeCommand.mock.calls[0].arguments,
+    ['prepare-exam-env 1 exam-1', { host: 'ckx-session-jumphost' }]
+  );
+});
 
-      // Verify SSH command execution
-      expect(sshService.executeCommand).toHaveBeenCalledWith('cleanup-exam-env');
+test('cleanupExamEnvironment runs cleanup and marks the exam COMPLETED', async () => {
+  sshService.executeCommand.mock.mockImplementationOnce(async () => ({
+    exitCode: 0,
+    stdout: 'Environment cleaned up successfully',
+    stderr: ''
+  }));
 
-      // Verify result
-      expect(result).toEqual({
-        success: true,
-        message: 'Exam environment cleaned up successfully',
-        details: {
-          stdout: 'Environment cleaned up successfully'
-        }
-      });
-    });
+  const result = await jumphostService.cleanupExamEnvironment('test-exam-id');
 
-    it('should handle command execution failure', async () => {
-      // Mock failed SSH command execution
-      sshService.executeCommand.mockResolvedValueOnce({
-        exitCode: 1,
-        stdout: '',
-        stderr: 'Failed to clean up environment'
-      });
-
-      // Call the function
-      const result = await jumphostService.cleanupExamEnvironment('test-exam-id');
-
-      // Verify Redis status updates
-      expect(redisClient.persistExamStatus).toHaveBeenCalledTimes(2);
-      expect(redisClient.persistExamStatus).toHaveBeenNthCalledWith(1, 'test-exam-id', 'CLEANING_UP');
-      expect(redisClient.persistExamStatus).toHaveBeenNthCalledWith(2, 'test-exam-id', 'CLEANUP_FAILED');
-
-      // Verify result
-      expect(result).toEqual({
-        success: false,
-        error: 'Failed to clean up exam environment',
-        details: {
-          stdout: '',
-          stderr: 'Failed to clean up environment',
-          exitCode: 1
-        }
-      });
-    });
+  assert.deepEqual(
+    redisClient.persistExamStatus.mock.calls.map(call => call.arguments),
+    [
+      ['test-exam-id', 'CLEANING_UP'],
+      ['test-exam-id', 'COMPLETED']
+    ]
+  );
+  assert.deepEqual(sshService.executeCommand.mock.calls[0].arguments, [
+    'cleanup-exam-env',
+    {}
+  ]);
+  assert.deepEqual(result, {
+    success: true,
+    message: 'Exam environment cleaned up successfully',
+    details: { stdout: 'Environment cleaned up successfully' }
   });
-}); 
+});
+
+test('cleanupExamEnvironment marks CLEANUP_FAILED when the jumphost command fails', async () => {
+  sshService.executeCommand.mock.mockImplementationOnce(async () => ({
+    exitCode: 1,
+    stdout: '',
+    stderr: 'Failed to clean up environment'
+  }));
+
+  const result = await jumphostService.cleanupExamEnvironment('test-exam-id');
+
+  assert.deepEqual(
+    redisClient.persistExamStatus.mock.calls.map(call => call.arguments),
+    [
+      ['test-exam-id', 'CLEANING_UP'],
+      ['test-exam-id', 'CLEANUP_FAILED']
+    ]
+  );
+  assert.deepEqual(result, {
+    success: false,
+    error: 'Failed to clean up exam environment',
+    details: {
+      stdout: '',
+      stderr: 'Failed to clean up environment',
+      exitCode: 1
+    }
+  });
+});

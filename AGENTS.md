@@ -29,7 +29,7 @@ docker compose down --volumes --remove-orphans
 
 ## Verification
 
-- No PR CI, lint, typecheck, or formatter is configured (`facilitator` declares `eslint` as a devDependency but has no config or script). `facilitator/tests/jumphostService.test.js` is stale and `npm test` is a failing stub; Jest is not declared as a dependency.
+- No PR CI, lint, typecheck, or formatter is configured (`facilitator` declares `eslint` as a devDependency but has no config or script). Facilitator unit tests use the built-in `node:test` runner: `cd facilitator && npm test`.
 - `.github/workflows/publish-images.yml` builds all seven images and publishes to GHCR on `v*` tags or manual dispatch, gating on fixable `CRITICAL` Trivy CVEs.
 - Real verification is running a lab through Compose and exercising setup, questions, evaluation, and cleanup.
 - Health check: `curl http://localhost:30080/health`.
