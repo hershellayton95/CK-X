@@ -200,6 +200,10 @@ services:
     command: ["redis-server", "--appendonly", "yes"]
     expose:
       - "6379"
+    volumes:
+      # AOF persistence keeps exam and session state when the container is
+      # recreated. `docker compose down -v` is the clean-reset command.
+      - redis-data:/data
     restart: unless-stopped
     networks:
       - ckx-network
@@ -294,4 +298,5 @@ networks:
     driver: bridge
 
 volumes:
+  redis-data: # AOF data for exam/session state; removed by `docker compose down -v`
   kube-config: # Shared volume for Kubernetes configuration
