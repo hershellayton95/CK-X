@@ -231,6 +231,24 @@ create_lab() {
   created_jars+=("$jar")
 }
 
+check_assessment_routes() {
+  local path code
+  for path in assessments assements; do
+    code=$(curl -sS -o "$tmp/labs-$path.json" -w '%{http_code}' \
+      "$BASE_URL/facilitator/api/v1/$path/")
+    echo "  /api/v1/$path/: HTTP $code"
+    [ "$code" = 200 ] || return 1
+    python3 - "$tmp/labs-$path.json" <<'PY'
+import json, sys
+labs = json.load(open(sys.argv[1]))
+assert isinstance(labs, list) and labs, 'expected a non-empty lab list'
+for lab in labs:
+    assert lab.get('id') and lab.get('assetPath'), lab
+print(f'  {len(labs)} labs listed')
+PY
+  done
+}
+
 wait_ready() {
   local exam=$1 jar=$2 label=$3 body="$tmp/status-$3.json"
   local last='' i status phase
@@ -378,6 +396,9 @@ fi
 
 echo '== health =='
 curl -fsS "$BASE_URL/health"; echo
+
+echo '== assessment routes =='
+check_assessment_routes
 
 echo '== admin session list (before) =='
 curl -fsS -H "X-Admin-Token: $ADMIN_TOKEN" "$BASE_URL/facilitator/api/v1/sessions" | tee "$tmp/sessions-before.json"; echo

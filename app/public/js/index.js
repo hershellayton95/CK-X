@@ -266,7 +266,7 @@ document.addEventListener('DOMContentLoaded', function() {
             loaderMessage.textContent = 'Loading labs...';
         }
         
-        fetch('/facilitator/api/v1/assements/')
+        fetch('/facilitator/api/v1/assessments/')
             .then(response => {
                 if (!response.ok) {
                     throw new Error('Failed to fetch labs. Status: ' + response.status);
