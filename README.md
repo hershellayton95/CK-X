@@ -4,7 +4,7 @@
 # CK-X Simulator 🚀
 
 
-A powerful Kubernetes certification practice environment that provides a realistic exam-like experience for kubernetess exam preparation.
+A powerful Kubernetes certification practice environment that provides a realistic exam-like experience for Kubernetes exam preparation.
 
 ## Major Features
 
@@ -12,7 +12,13 @@ A powerful Kubernetes certification practice environment that provides a realist
 - Comprehensive practice labs for **CKAD, CKA, CKS**, and other Kubernetes certifications
 - **Smart evaluation system** with real-time solution verification
 - **Docker-based deployment** for easy setup and consistent environment
-- **Multisession mode** for 2–5 concurrent candidates, each with an isolated cluster, desktop, and terminal
+- **Fast lab startup**: the k3d CLI and the k3s/k3d images are baked into the
+  cluster image and loaded at container start, so new clusters do not wait on
+  registry pulls
+- **Multisession mode** for 2–5 concurrent candidates, each with an isolated
+  cluster, desktop, and terminal
+- **Provisioning progress**: the UI reports `PROVISIONING` (session containers),
+  `PREPARING` (cluster and lab setup), and `READY`
 - **Timed exam mode** with real exam-like conditions and countdown timer 
 
 
@@ -45,13 +51,48 @@ concurrently, each with an isolated Kubernetes cluster, desktop, and terminal:
 ```bash
 cp .env.example .env
 # set stable SESSION_SECRET and INTERNAL_TOKEN (openssl rand -hex 32)
-MULTISESSION_ENABLED=true docker compose up -d --build
+# then set MULTISESSION_ENABLED=true in .env
+docker compose up -d --build
 ```
 
-Every browser gets a signed session cookie and its own data plane. Set
-`MAX_SESSIONS` to fit the host (budget ~5 GB RAM and 2.5 CPU per session), and
-see [docs/multisession.md](docs/multisession.md) for capacity, operations,
-troubleshooting, and rollback.
+Every browser gets a signed `ckx_session` cookie. The facilitator creates one
+Compose project per session (`ckx-<session-id>`) containing that session's
+cluster host, jumphost, desktop, and terminal. A session owns exactly one exam;
+exam, results, and answers requests are rejected for any other session.
+
+The exam status moves through `PROVISIONING` (session containers starting),
+`PREPARING` (cluster creation and lab setup scripts), and `READY`. The dashboard
+resumes an active session after a refresh and exposes a terminate action. Only
+nginx is published, at `http://localhost:30080`.
+
+Budget roughly 5 GB RAM and 2.5 CPU per session, set `MAX_SESSIONS` to match the
+host, and see [docs/multisession.md](docs/multisession.md) for prerequisites,
+capacity, operations, troubleshooting, and rollback. Multisession needs the
+host Docker socket, the k3s netfilter kernel modules, and a stable
+`SESSION_SECRET`/`INTERNAL_TOKEN`; production refuses to start without them.
+
+## Testing
+
+Facilitator unit tests use Node's built-in test runner (no extra dependencies):
+
+```bash
+cd facilitator
+npm test
+```
+
+For a running stack, check the health endpoint and the multisession admin
+listing:
+
+```bash
+curl http://localhost:30080/health
+curl -H "X-Admin-Token: $ADMIN_TOKEN" \
+  http://localhost:30080/facilitator/api/v1/sessions
+```
+
+End-to-end verification means starting a real lab and exercising setup,
+questions, evaluation, and cleanup. In multisession mode, start two labs and
+confirm each gets its own `ckx-<session-id>-*` containers, cluster, and
+kubeconfig; see [docs/multisession.md](docs/multisession.md).
 
 ## Community & Support
 
