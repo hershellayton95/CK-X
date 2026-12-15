@@ -246,6 +246,7 @@ Upgrades:
 | `401` after a facilitator restart | `SESSION_SECRET` changed or unset (random per-process fallback); set a stable secret and restart. |
 | `403`/`404` on an exam link | cookie belongs to another session, or the session expired/was reaped. Start from the dashboard in the owning browser. |
 | Desktop/terminal `502` | webapp could not resolve the session: check facilitator logs for `sessions/me`, the container names in the admin listing, and that desktop/terminal joined `ckx-sessions`. |
+| Lab stuck in `PROVISIONING` | session containers are still starting; check `docker compose -p ckx-<sid> logs` (or `docker ps` for the `ckx-<sid>-*` containers and image availability). |
 | Lab stuck in `PREPARING` | `docker compose -p ckx-<sid> logs`; the facilitator log has `sessionId`/`examId`; nested k3s needs the kernel modules listed under Prerequisites. |
 | Stack remains after terminate | the reaper/reconcile should remove it within `SESSION_SWEEP_INTERVAL_SECONDS`; check `docker ps --filter label=ckx.managed=true`. |
 | Asset download fails inside a session | `INTERNAL_TOKEN` mismatch between facilitator and the stack; see secret rotation above. |
@@ -304,9 +305,14 @@ rolling back:
   server-side in the webapp; `/api/session-info` only exposes the VNC password
   the browser needs.
 - The dashboard is session-aware (M5): it resumes the caller's own
-  CREATED/PREPARING/READY session on refresh, offers RESUME / TERMINATE for an
-  active session, shows the 429 capacity message, and explains 403/404
-  ownership errors on the exam, results, and answers pages.
+  CREATED/PROVISIONING/PREPARING/READY session on refresh, offers RESUME /
+  TERMINATE for an active session, shows the 429 capacity message, and explains
+  403/404 ownership errors on the exam, results, and answers pages. The exam
+  status endpoint exposes a `phase` field (`containers`, `cluster`, `ready`) so
+  the loader can show which provisioning step is running.
+- Provisioning phases are recorded on both the exam and session records:
+  `PROVISIONING` while the per-session containers start, `PREPARING` while the
+  cluster is created and lab setup scripts run, then `READY`.
 - M8 verification (2026-11-11): three real labs (two identical `cks-002`
   sessions plus `ckad-003`) ran concurrently for 30 minutes, including a
   facilitator restart at minute 10. Checks covered distinct kubeconfig contexts

@@ -53,6 +53,7 @@ async function provisionForExam(sessionId, examId, nodeCount = 1) {
   // containers coming up. The browser uses it to show which step it is on.
   try {
     await redisClient.persistExamStatus(examId, 'PROVISIONING');
+    await sessionService.updateSession(sessionId, { status: 'PROVISIONING' });
   } catch (statusError) {
     logger.warn(`Could not set PROVISIONING status for exam ${examId}`, {
       examId,

@@ -29,6 +29,7 @@ RUN apk add --no-cache openssh-server bash openssh-server-pam
 # needs no registry access and skips a 30-60s network round-trip.
 ARG K3D_VERSION=5.8.3
 ARG K3S_VERSION=v1.31.5-k3s1
+ENV K3D_VERSION=${K3D_VERSION} K3S_VERSION=${K3S_VERSION}
 
 # Bake the k3d CLI as well. The entrypoint used to download it from GitHub on
 # every session start, which took ~18s before the cluster could even be created.
@@ -45,7 +46,8 @@ RUN apk add --no-cache skopeo && \
       skopeo copy --retry-times 3 --dest-compress \
         "docker://$img" "docker-archive:/opt/ckx-images/${name}.tar:$img"; \
     done && \
-    ls -lh /opt/ckx-images
+    ls -lh /opt/ckx-images && \
+    apk del skopeo
 
 RUN ssh-keygen -A
 

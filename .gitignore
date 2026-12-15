@@ -62,3 +62,6 @@ terraform.tfstate.backup
 
 # Screenshots
 Screenshot*.png
+
+# Local reference documents
+Simulation-A.pdf

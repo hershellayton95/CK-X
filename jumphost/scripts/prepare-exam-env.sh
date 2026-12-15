@@ -97,8 +97,11 @@ echo "API server is ready"
 #scripts directory, so guard the glob)
 for script in /tmp/exam-assets/scripts/setup/q*_setup.sh; do
   [ -f "$script" ] || continue
-  $script
+  if ! "$script"; then
+    log "ERROR: setup script failed: $script"
+    exit 1
+  fi
 done
 
 log "Exam environment preparation completed successfully"
-exit 0 
+exit 0

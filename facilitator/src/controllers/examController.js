@@ -402,7 +402,8 @@ async function getExamStatus(req, res) {
     // describe the step it is waiting on instead of a single generic message.
     const phase = examStatus === 'READY'
       ? 'ready'
-      : (examStatus === 'PROVISIONING' || examStatus === 'CREATED')
+      : (config.multisession.enabled &&
+          (examStatus === 'PROVISIONING' || examStatus === 'CREATED'))
         ? 'containers'
         : 'cluster';
 

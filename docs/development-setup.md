@@ -182,7 +182,10 @@ k8s-api-server:
 ```
 
 The Kubernetes cluster runs in a k3d/k3s container (container name `kind-cluster`
-for compatibility) with a shared kube-config volume.
+for compatibility) with a shared kube-config volume. The image bakes the k3d CLI
+and the k3d-tools, k3d-proxy, and k3s images under `/opt/ckx-images/`; the
+entrypoint loads them into the nested Docker daemon on startup so cluster
+creation does not depend on pulling from registries.
 
 ### 5. Facilitator Service
 

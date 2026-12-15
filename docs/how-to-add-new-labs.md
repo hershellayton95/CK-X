@@ -15,7 +15,7 @@ Each lab in CK-X Simulator consists of:
 # Considerations Before Creating a Lab
 1. The cluster will consist of one control-plane node and multiple worker nodes.
 2. SSH access to the nodes is not provided, which may restrict the development of labs that require access to Kubernetes internals or node internals.
-3. Setup scripts run sequentially in filename order (only `q*_setup.sh`), so questions should still be independent of each other.
+3. Setup scripts run sequentially in filename order (only `q*_setup.sh`), so questions should still be independent of each other. A non-zero exit from a setup script fails preparation instead of marking the lab ready.
 4. Limit the setup to a maximum of two worker nodes to reduce system resource consumption during the exam.
 5. When creating files in the cluster, use the /tmp/exam directory. This directory will be created during setup and removed during cleanup.
 
