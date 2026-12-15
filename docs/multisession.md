@@ -117,6 +117,23 @@ The facilitator currently runs as root inside its container to access the
 Docker socket. This is an MVP trade-off; a follow-up hardening change replaces
 it with a restricted socket proxy.
 
+## Security and preflight
+
+The host Docker control plane is root-equivalent; CK-X assumes a trusted,
+dedicated host. See [security.md](security.md) for the threat model, secret
+requirements, and proxy-network rules.
+
+Run the host checks before deploying:
+
+```bash
+bash scripts/preflight.sh
+```
+
+Fatal checks cover Docker access, the Docker socket, production secrets, and
+the kernel modules nested k3s needs; warnings cover a busy port and host
+capacity. The deploy script runs the same checks unless `--skip-preflight` is
+passed.
+
 ## Capacity
 
 Budget roughly **5 GB RAM and 2.5 CPU per concurrent session** (Kubernetes

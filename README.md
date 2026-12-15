@@ -43,6 +43,14 @@ irm  https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.ps1
 ### Manual Installation
 For detailed installation instructions, please refer to our [Deployment Guide](scripts/COMPOSE-DEPLOY.md).
 
+Before the first deploy, run the host preflight (Docker access, socket, kernel
+modules, and production secrets); see [docs/security.md](docs/security.md) for
+the threat model:
+
+```bash
+bash scripts/preflight.sh
+```
+
 ### Multisession Mode
 
 By default the stack runs one lab environment. To run 2–5 candidates
