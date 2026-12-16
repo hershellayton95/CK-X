@@ -1,235 +1,150 @@
 #!/usr/bin/env bash
-
-# ===============================================================================
-# 
-#   ██████╗██╗  ██╗ █████╗ ██████╗     ███████╗██╗███╗   ███╗██╗   ██╗██╗      █████╗ ████████╗ ██████╗ ██████╗ 
-#  ██╔════╝██║ ██╔╝██╔══██╗██╔══██╗    ██╔════╝██║████╗ ████║██║   ██║██║     ██╔══██╗╚══██╔══╝██╔═══██╗██╔══██╗
-#  ██║     █████╔╝ ███████║██║  ██║    ███████╗██║██╔████╔██║██║   ██║██║     ███████║   ██║   ██║   ██║██████╔╝
-#  ██║     ██╔═██╗ ██╔══██║██║  ██║    ╚════██║██║██║╚██╔╝██║██║   ██║██║     ██╔══██║   ██║   ██║   ██║██╔══██╗
-#  ╚██████╗██║  ██╗██║  ██║██████╔╝    ███████║██║██║ ╚═╝ ██║╚██████╔╝███████╗██║  ██║   ██║   ╚██████╔╝██║  ██║
-#   ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝     ╚══════╝╚═╝╚═╝     ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝   ╚═╝    ╚═════╝ ╚═╝  ╚═╝
-#                                                                                                                 
-# ===============================================================================
-#  Docker Compose CKAD Deployment Script
-#  Version: 1.0.0
-#  Author: Nishan B
-# ===============================================================================
-
+# CK-X Docker Compose deployment helper.
+#
+# Runs host preflight, builds the stack, waits for health, then prints the
+# browser URL. Safe on headless hosts: it only opens a browser when a desktop
+# session and opener are available.
 set -e
 
-# Define colors for better readability
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-BLUE='\033[0;34m'
-PURPLE='\033[0;35m'
-CYAN='\033[0;36m'
-GRAY='\033[0;90m'
-BOLD='\033[1m'
-NC='\033[0m' # No Color
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[0;33m'; BLUE='\033[0;34m'
+PURPLE='\033[0;35m'; CYAN='\033[0;36m'; GRAY='\033[0;90m'; BOLD='\033[1m'; NC='\033[0m'
+CHECK="${GREEN}[ok]${NC}"; CROSS="${RED}[fail]${NC}"; INFO="${BLUE}[info]${NC}"
+WARN="${YELLOW}[warn]${NC}"; ARROW="${CYAN}->${NC}"; STAR="${PURPLE}*${NC}"
 
-# Define symbols
-CHECK="${GREEN}✓${NC}"
-CROSS="${RED}✗${NC}"
-INFO="${BLUE}ℹ${NC}"
-WARN="${YELLOW}⚠${NC}"
-ARROW="${CYAN}➜${NC}"
-STAR="${PURPLE}★${NC}"
-CLOCK="${YELLOW}⏱${NC}"
-
-# Define variables
+ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+cd "$ROOT_DIR"
 SCRIPT_START_TIME=$(date +%s)
 
-# ===============================================================================
-# UTILITY FUNCTIONS
-# ===============================================================================
-
-# Print timestamp
-print_timestamp() {
-  echo -e "${GRAY}[$(date '+%Y-%m-%d %H:%M:%S')]${NC} $1"
-}
-
-# Print section header
+print_timestamp() { echo -e "${GRAY}[$(date '+%Y-%m-%d %H:%M:%S')]${NC} $1"; }
 print_header() {
-  local title="$1"
-  local title_length=${#title}
-  local total_length=80
-  local side_length=$(( (total_length - title_length - 2) / 2 ))
-  local side_line=$(printf '%*s' "$side_length" | tr ' ' '═')
-  
-  echo -e "\n${BOLD}${PURPLE}$side_line${NC} ${BOLD}${CYAN}$title${NC} ${BOLD}${PURPLE}$side_line${NC}\n"
+  local title=$1 side
+  side=$(printf '%*s' 34 | tr ' ' '=')
+  echo -e "\n${BOLD}${PURPLE}${side}${NC} ${BOLD}${CYAN}${title}${NC} ${BOLD}${PURPLE}${side}${NC}\n"
 }
-
-# Print success message
-print_success() {
-  print_timestamp "${CHECK} ${GREEN}$1${NC}"
-}
-
-# Print info message
-print_info() {
-  print_timestamp "${INFO} $1"
-}
-
-# Print warning message
-print_warning() {
-  print_timestamp "${WARN} ${YELLOW}$1${NC}"
-}
-
-# Print error message
-print_error() {
-  print_timestamp "${CROSS} ${RED}$1${NC}" >&2
-}
-
-# Print progress
-print_progress() {
-  echo -e "  ${ARROW} ${GRAY}$1${NC}"
-}
-
-# Error handler
-handle_error() {
-  print_error "An error occurred at line $1"
-  print_error "Deployment failed!"
-  exit 1
-}
-
-# Calculate elapsed time
-elapsed_time() {
-  local end_time=$(date +%s)
-  local elapsed=$((end_time - SCRIPT_START_TIME))
-  local minutes=$((elapsed / 60))
-  local seconds=$((elapsed % 60))
-  echo "${minutes}m ${seconds}s"
-}
-
-# Setup error handling
+print_success() { print_timestamp "${CHECK} ${GREEN}$1${NC}"; }
+print_info() { print_timestamp "${INFO} $1"; }
+print_warning() { print_timestamp "${WARN} ${YELLOW}$1${NC}"; }
+print_error() { print_timestamp "${CROSS} ${RED}$1${NC}" >&2; }
+print_progress() { echo -e "  ${ARROW} ${GRAY}$1${NC}"; }
+handle_error() { print_error "Deployment failed at line $1"; exit 1; }
 trap 'handle_error $LINENO' ERR
 
-# ===============================================================================
-# MAIN SCRIPT
-# ===============================================================================
+usage() {
+  cat <<'EOF'
+Usage: ./compose-deploy.sh [--skip-preflight]
 
-print_header "DEPLOYMENT STARTED"
-print_info "Starting deployment process for CKAD Simulator with Docker Compose"
+  --skip-preflight   Skip scripts/preflight.sh (not recommended)
+  -h, --help         Show this help
+EOF
+}
 
-# ===============================================================================
-# DOCKER IMAGE BUILDING
-# ===============================================================================
+SKIP_PREFLIGHT=0
+for arg in "$@"; do
+  case "$arg" in
+    --skip-preflight) SKIP_PREFLIGHT=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) print_error "Unknown option: $arg"; usage >&2; exit 2 ;;
+  esac
+done
+
+elapsed_time() {
+  local elapsed=$(( $(date +%s) - SCRIPT_START_TIME ))
+  echo "$((elapsed / 60))m $((elapsed % 60))s"
+}
+
+detect_host_ip() {
+  local ip=''
+  if command -v hostname >/dev/null 2>&1; then
+    ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+  fi
+  if [ -z "$ip" ] && command -v ipconfig >/dev/null 2>&1; then
+    ip=$(ipconfig getifaddr en0 2>/dev/null || true)
+  fi
+  echo "${ip:-localhost}"
+}
+
+open_browser() {
+  local url=$1
+  if [ "$(uname -s)" = "Darwin" ]; then
+    open "$url" || true
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$url" >/dev/null 2>&1 || true
+  else
+    print_info "Open $url in a browser"
+  fi
+}
+
+wait_for_http() {
+  local url=$1 tries=${2:-30} service=${3:-} internal=${4:-} i
+  for i in $(seq 1 "$tries"); do
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsS -o /dev/null "$url" && return 0
+    elif [ -n "$service" ]; then
+      docker compose exec -T "$service" wget -q -O /dev/null "$internal" 2>/dev/null && return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+print_header "CK-X DEPLOYMENT"
+print_info "Repository: $ROOT_DIR"
+
+if [ "$SKIP_PREFLIGHT" = 1 ]; then
+  print_warning "Skipping host preflight (--skip-preflight)"
+else
+  print_header "HOST PREFLIGHT"
+  if bash "$ROOT_DIR/scripts/preflight.sh"; then
+    print_success "Preflight passed"
+  else
+    print_error "Preflight failed; fix the fatal items above or pass --skip-preflight"
+    exit 1
+  fi
+fi
 
 print_header "DOCKER IMAGE BUILDING"
-
-print_progress "Building Docker images via Docker Compose..."
-COMPOSE_BAKE=true docker compose build 
-print_success "All Docker images built successfully"
-
-# ===============================================================================
-# DOCKER COMPOSE DEPLOYMENT
-# ===============================================================================
+print_progress "Building images with Docker Compose..."
+docker compose build
+print_success "Images built"
 
 print_header "DOCKER COMPOSE DEPLOYMENT"
-
-print_progress "Starting Docker Compose services..."
-docker compose up -d --remove-orphans
-print_success "All services started successfully"
-
-# ===============================================================================
-# SERVICE AVAILABILITY CHECK
-# ===============================================================================
+print_progress "Starting services and waiting for health checks..."
+docker compose up -d --wait --remove-orphans
+print_success "All services are running"
 
 print_header "SERVICE AVAILABILITY CHECK"
-
-print_progress "${CLOCK} Waiting for services to be ready..."
-sleep 15 # Give some time for services to start
-
-# Check if the VNC service is running
-if docker compose ps remote-desktop | grep "Up"; then
-  print_success "VNC service is running"
+print_progress "Checking readiness endpoints..."
+if wait_for_http "http://localhost:30080/nginx-health" 30 nginx "http://localhost/nginx-health"; then
+  print_success "nginx is serving"
 else
-  print_warning "VNC service may not be running properly"
+  print_warning "nginx did not answer /nginx-health"
 fi
-
-# Check if the webapp service is running
-if docker compose ps webapp | grep "Up"; then
-  print_success "Webapp service is running"
+if wait_for_http "http://localhost:30080/health" 30 facilitator "http://localhost:3000/api/v1/health"; then
+  print_success "facilitator readiness is healthy (Redis + Docker)"
 else
-  print_warning "Webapp service may not be running properly"
+  print_warning "facilitator /health is not healthy yet; check docker compose logs facilitator"
 fi
 
-# Check if the Nginx service is running
-if docker compose ps nginx | grep "Up"; then
-  print_success "Nginx service is running"
+if docker compose exec -T k8s-api-server k3d version 2>/dev/null \
+    | grep -q 'k3d version'; then
+  print_success "k3d runtime is available (clusters are created per lab)"
 else
-  print_warning "Nginx service may not be running properly"
+  print_warning "k3d is not runnable in k8s-api-server; check docker compose logs k8s-api-server"
 fi
 
-# Check if the jumphost service is running
-if docker compose ps jumphost | grep "Up"; then
-  print_success "Jump host service is running"
-else
-  print_warning "Jump host service may not be running properly"
-fi
-
-# Check if the Kubernetes cluster service is running
-if docker compose ps k8s-api-server | grep "Up"; then
-  print_success "Kubernetes cluster is running"
-  
-  # Wait for the KIND cluster to be fully ready
-  print_progress "${CLOCK} Waiting for Kubernetes cluster to be fully initialized..."
-  sleep 30
-  
-  # Check if cluster is accessible
-  if docker compose exec k8s-api-server kind get clusters | grep "kind-cluster"; then
-    print_success "KIND cluster is operational and accessible"
-  else
-    print_warning "KIND cluster may still be initializing"
-  fi
-else
-  print_warning "Kubernetes cluster may not be running properly"
-fi
-
-# ===============================================================================
-# DEPLOYMENT SUMMARY
-# ===============================================================================
-
-TOTAL_TIME=$(elapsed_time)
-
-print_header 'DEPLOYMENT SUMMARY'
-echo -e "${STAR} ${GREEN}Deployment completed successfully!${NC}"
-echo -e "${INFO} ${CYAN}Environment:${NC}           CKAD Simulator (Docker Compose)"
-echo -e "${INFO} ${CYAN}Services deployed:${NC}     5 (remote-desktop, webapp, nginx, jumphost, k8s-api-server)"
-echo -e "${INFO} ${CYAN}Total elapsed time:${NC}    ${YELLOW}${TOTAL_TIME}${NC}"
-
-echo -e "\n${STAR} ${GREEN}Your CKAD simulator is ready to use!${NC} ${STAR}\n"
-
-# ===============================================================================
-# ACCESS INFORMATION
-# ===============================================================================
-
-print_header "ACCESS INFORMATION"
-
-# Get the host IP address
-HOST_IP=$(hostname -I | awk '{print $1}')
-if [ -z "$HOST_IP" ]; then
-  HOST_IP="localhost"
-fi
-
-echo -e "${CYAN}The following services are available:${NC}"
-echo -e "\n${STAR} ${GREEN}Access Simulator here:${NC} ${BOLD}http://${HOST_IP}:30080${NC}"
-
-#open browser on host machine
-open http://${HOST_IP}:30080
-echo -e "${INFO} ${GRAY}Note: All other services (VNC, jumphost, K8s) are only accessible internally through the web application.${NC}"
-
-# ===============================================================================
-# HELPFUL COMMANDS
-# ===============================================================================
+HOST_IP=$(detect_host_ip)
+print_header "DEPLOYMENT SUMMARY"
+echo -e "${STAR} ${GREEN}Deployment completed.${NC}"
+echo -e "${INFO} Elapsed: ${YELLOW}$(elapsed_time)${NC}"
+echo -e "${INFO} URL:     ${BOLD}http://${HOST_IP}:30080${NC}"
+print_info "Only nginx is published; VNC, jumphost, and cluster APIs stay internal."
+print_info "Full readiness: http://${HOST_IP}:30080/health  |  nginx liveness: /nginx-health"
+open_browser "http://${HOST_IP}:30080"
 
 print_header "HELPFUL COMMANDS"
-
-echo -e "${CYAN}To stop the environment:${NC}"
-echo -e "  ${GREEN}docker compose down --volumes --remove-orphans${NC}"
-
-echo -e "\n${CYAN}To restart the environment:${NC}"
-echo -e "  ${GREEN}docker compose restart${NC}"
-
-echo -e "\n${CYAN}To view logs:${NC}"
-echo -e "  ${GREEN}docker compose logs -f${NC}"
+echo -e "${CYAN}Stop:${NC}            docker compose down"
+echo -e "${CYAN}Reset all state:${NC} docker compose down -v --remove-orphans"
+echo -e "${CYAN}Restart:${NC}         docker compose restart"
+echo -e "${CYAN}Logs:${NC}            docker compose logs -f"
+echo -e "${CYAN}E2E smoke:${NC}       bash tests/e2e/multisession-smoke.sh"
+echo -e "${CYAN}Preflight:${NC}       bash scripts/preflight.sh"

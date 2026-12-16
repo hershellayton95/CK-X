@@ -27,7 +27,8 @@ browser :30080
    |
  nginx --> webapp ------> facilitator ------> Redis (sessions + exam data)
    |          |                |
-   |          |                +--> Docker socket --> ckx-<sid>-* compose stack
+   |          |                +--> docker-socket-proxy --> Docker API
+   |          |                        (control-plane network only)
    |          |
    |          +--> shared ckx-sessions network --> per-session desktop/terminal
    |
@@ -97,8 +98,9 @@ Copy `.env.example` to `.env` and fill in the secrets before enabling.
 
 The facilitator provisions one Docker Compose stack per candidate:
 
-- the host Docker socket mounted into the facilitator
-  (`/var/run/docker.sock`);
+- the host Docker socket mounted read-only into `docker-socket-proxy`, not into
+  the facilitator; the facilitator reaches the proxy over the internal
+  `ckx-docker-proxy` network with only the endpoint groups it needs;
 - the facilitator image includes the Docker CLI and compose plugin;
 - all images available with the same `SESSION_IMAGE_TAG`: build them locally
   (`docker compose build`, default tag `dev`) or pull them from the registry
@@ -113,9 +115,10 @@ still required. A kernel upgraded without a reboot usually has no matching
 modules in `/lib/modules`; boot into the installed kernel before running
 cluster labs.
 
-The facilitator currently runs as root inside its container to access the
-Docker socket. This is an MVP trade-off; a follow-up hardening change replaces
-it with a restricted socket proxy.
+The facilitator runs as the image's non-root user and has no host socket
+mount. Candidate containers never join `ckx-docker-proxy`; the proxy allowlist
+is a reduction in exposure, not a sandbox. See
+[security.md](security.md) for the full threat model.
 
 ## Security and preflight
 
