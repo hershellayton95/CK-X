@@ -637,7 +637,7 @@ Find the node it runs on:
 kubectl -n project-tiger get pod tigers-reunite -o wide
 ```
 
-The cluster nodes are containers on `k8s-api-server`, so `crictl` runs on the node through `docker exec`. Replace `<node>` with the node name, for example `k3d-cluster-agent-0`:
+The cluster nodes are containers on `k8s-api-server`, so `crictl` runs on the node through `docker exec`. Replace `<node>` with the node name, for example `k3d-cluster-agent-0` in single-environment mode or `k3d-ckx-<id>-agent-0` in a multisession lab:
 
 ```bash
 ssh k8s-api-server "docker exec <node> crictl pods --name tigers-reunite -q"

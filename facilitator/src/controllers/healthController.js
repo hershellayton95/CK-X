@@ -12,7 +12,8 @@ async function getHealth(req, res) {
     logger.error(`Health check failed: ${error.message}`);
     return res.status(503).json({
       status: 'degraded',
-      checks: { redis: 'down', docker: 'down' }
+      checks: { redis: 'down', docker: 'down' },
+      error: error.message
     });
   }
 }
