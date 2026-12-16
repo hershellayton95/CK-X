@@ -629,6 +629,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             };
 
+            source.addEventListener('stream-error', (event) => {
+                // Transient server-side read failure; keep the stream open.
+                console.warn('Exam status stream warning:', event.data);
+            });
+
             source.onerror = () => {
                 // A normal close after READY may surface as an error first.
                 if (settled || readySeen) return;

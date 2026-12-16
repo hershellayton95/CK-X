@@ -2,6 +2,8 @@ const { buildStatusPayload } = require('./examStatusService');
 
 const TERMINAL_STATUSES = new Set([
   'READY',
+  'COMPLETED',
+  'CLEANING_UP',
   'PREPARATION_FAILED',
   'CLEANUP_FAILED',
   'EVALUATION_FAILED'
@@ -77,8 +79,9 @@ async function streamExamStatus(req, res, {
     } catch (error) {
       if (stopped) return;
       // Keep the stream alive for transient read failures; the client falls
-      // back to polling if the connection itself fails.
-      res.write(`event: error\ndata: ${JSON.stringify({ message: error.message })}\n\n`);
+      // back to polling if the connection itself fails. Use a custom event
+      // name so EventSource.onerror is not triggered for a healthy stream.
+      res.write(`event: stream-error\ndata: ${JSON.stringify({ message: error.message })}\n\n`);
     }
   };
 

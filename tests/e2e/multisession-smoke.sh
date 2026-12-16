@@ -150,6 +150,19 @@ cleanup() {
     remove_session_resources "$sid"
   done
 
+  local leak=0
+  resolved=$(session_ids_for_created_exams)
+  [ -z "$resolved" ] || leak=1
+  for sid in "${test_sids[@]}" $resolved; do
+    [ -z "$(docker ps -aq --filter "label=ckx.session=$sid")" ] || leak=1
+    [ -z "$(docker network ls -q --filter "label=ckx.session=$sid")" ] || leak=1
+    [ -z "$(docker volume ls -q --filter "label=ckx.session=$sid")" ] || leak=1
+  done
+  if [ "$leak" = 1 ]; then
+    echo 'CLEANUP FAILED: session records or labeled resources remain' >&2
+    status=2
+  fi
+
   if [ "$E2E_MANAGE_STACK" = 1 ]; then
     compose down -v --remove-orphans >/dev/null 2>&1 || true
     [ -n "$env_file" ] && rm -f "$env_file"
@@ -188,6 +201,9 @@ EOF
     compose build
   fi
   echo '== start managed stack =='
+  # Start from a clean project: a SIGKILLed run can leave Redis session
+  # records and managed containers behind.
+  compose down -v --remove-orphans >/dev/null 2>&1 || true
   compose up -d --wait --remove-orphans
 }
 
@@ -340,13 +356,25 @@ check_proxy_isolation() {
     return 1
   fi
   echo '  proxy network and facilitator configuration are isolated'
+
+  local code
+  code=$(curl -sS -o /dev/null -w '%{http_code}' \
+    "$BASE_URL/facilitator/api/v1/sessions")
+  [ "$code" = 401 ] || { echo "admin session list without token returned $code, expected 401"; return 1; }
+  echo '  admin session list rejects requests without a token'
 }
 
 check_sse_progress() {
-  local exam=$1 jar=$2 label=$3 out="$tmp/sse-$3.txt"
-  timeout 8 curl -sS -N -b "$jar" \
-    "$BASE_URL/facilitator/api/v1/exams/$exam/events" > "$out" || true
+  local exam=$1 jar=$2 label=$3 out="$tmp/sse-$3.txt" ttfb
+  ttfb=$(curl -sS -N --max-time 8 -b "$jar" -o "$out" -w '%{time_starttransfer}' \
+    "$BASE_URL/facilitator/api/v1/exams/$exam/events" || true)
   grep -q '^data: ' "$out" || { echo "$label SSE produced no data frames"; return 1; }
+  # The first frame is sent immediately. A buffered response would only
+  # arrive when the connection closes, so bound time-to-first-byte.
+  awk -v t="$ttfb" 'BEGIN { exit !(t > 0 && t <= 5) }' || {
+    echo "$label SSE first byte after ${ttfb:-unknown}s (buffered or stalled)"
+    return 1
+  }
   python3 - "$out" <<'PY'
 import json, sys
 frames = [line[len('data: '):] for line in open(sys.argv[1]) if line.startswith('data: ')]

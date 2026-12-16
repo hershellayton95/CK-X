@@ -245,11 +245,15 @@ Useful knobs:
 
 State persistence:
 
-- Redis writes AOF data to the `redis-data` volume, so exam and session records
-  survive container recreation and `docker compose up -d` after an image change.
-- `docker compose down` keeps the volume and therefore keeps state.
-- `docker compose down -v` deletes the volume and is the clean-reset command
-  when you want to discard every exam and session record.
+- With `MULTISESSION_ENABLED=true`, Redis writes AOF data to the `redis-data`
+  volume, so exam and session records survive container recreation and
+  `docker compose up -d` after an image change. `docker compose down` keeps the
+  volume and therefore keeps state; `docker compose down -v` deletes it and is
+  the clean-reset command.
+- With multisession disabled, Redis runs without persistence. Single-environment
+  labs live inside the `k8s-api-server` container, which `docker compose down`
+  recreates empty; persisting exam records would resume a `READY` exam with no
+  cluster. Use multisession when state must survive a stack recreate.
 
 Secret rotation:
 

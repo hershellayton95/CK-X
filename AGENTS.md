@@ -20,7 +20,7 @@ docker compose logs -f facilitator
 docker compose down --volumes --remove-orphans
 ```
 
-- Prefer `docker compose` directly. `./compose-deploy.sh` exists at the repo root (docs incorrectly say `scripts/compose-deploy.sh`) and calls `open`, which fails on headless Linux after deployment.
+- Prefer `docker compose` directly. `./compose-deploy.sh` at the repo root runs preflight, builds, waits for health, and only opens a browser when a desktop session is available.
 - Root compose sets `NODE_ENV=prod`; with `MULTISESSION_ENABLED=true` the facilitator exits at startup unless `SESSION_SECRET` (>=32 chars) and `INTERNAL_TOKEN` (>=16 chars) are set (see `.env.example`).
 - Local app: `cd app && npm install && npm start`.
 - Local facilitator: `cd facilitator && npm install && npm run dev`. Requires Redis (`REDIS_HOST`/`REDIS_PORT`, default `localhost:6379`), a reachable jumphost, and (in multisession) Docker socket access.
@@ -29,7 +29,7 @@ docker compose down --volumes --remove-orphans
 
 ## Verification
 
-- No PR CI, lint, typecheck, or formatter is configured (`facilitator` declares `eslint` as a devDependency but has no config or script). Facilitator unit tests use the built-in `node:test` runner: `cd facilitator && npm test`.
+- No PR lint, typecheck, or formatter is configured (`facilitator` declares `eslint` as a devDependency but has no config or script). CI runs the facilitator `node:test` unit suite on Node 22; locally: `cd facilitator && npm test`.
 - `.github/workflows/publish-images.yml` builds all seven images and publishes to GHCR on `v*` tags or manual dispatch, gating on fixable `CRITICAL` Trivy CVEs.
 - Real verification is running a lab through Compose and exercising setup, questions, evaluation, and cleanup.
 - Health check: `curl http://localhost:30080/health`.
@@ -52,7 +52,7 @@ Labs live in `facilitator/assets/exams/<category>/<id>/` and must be registered 
 
 ## API quirks
 
-- The labs-list route is misspelled `/api/v1/assements` (sic), and `app/public/js/index.js` depends on it.
+- The labs-list route is canonical at `/api/v1/assessments`; the historical misspelling `/api/v1/assements` (sic) remains a permanent alias because older browser builds and bookmarked clients call it.
 - Single-environment mode uses the global `current-exam-id` and allows one active exam. With `MULTISESSION_ENABLED=true`, exams are scoped to a signed `ckx_session` cookie, each session owns one exam, `GET /api/v1/sessions/me` (cookie-auth) returns the caller's desktop/terminal credentials (`404` when disabled), and `GET /api/v1/sessions` (header `X-Admin-Token`, falling back to `INTERNAL_TOKEN`) lists live sessions with sanitized env data.
 - Provisioning status sequence: `PROVISIONING` (per-session containers) → `PREPARING` (cluster + setup scripts) → `READY`. `GET /api/v1/exams/:id/status` also returns `phase` (`containers`, `cluster`, `ready`); single-environment mode skips the containers phase.
 - `GET /api/v1/exams/:id/assets` serves the prebuilt tar; `GET /api/v1/exams/:id/questions` strips MCQ answers and explanations.

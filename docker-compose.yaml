@@ -197,12 +197,26 @@ services:
   redis:
     image: redis:alpine
     hostname: redis
-    command: ["redis-server", "--appendonly", "yes"]
+    # Persist only in multisession mode. Single-environment labs live inside
+    # the k8s-api-server container, which `docker compose down` recreates empty;
+    # keeping Redis state there would resume a READY exam with no cluster.
+    # `--dir /tmp` also ignores any stale /data snapshot left by an earlier run.
+    command:
+      - sh
+      - -c
+      - |
+        if [ "$$MULTISESSION_ENABLED" = "true" ]; then
+          exec redis-server --appendonly yes --dir /data
+        else
+          exec redis-server --appendonly no --save "" --dir /tmp
+        fi
     expose:
       - "6379"
+    environment:
+      - MULTISESSION_ENABLED=${MULTISESSION_ENABLED:-false}
     volumes:
-      # AOF persistence keeps exam and session state when the container is
-      # recreated. `docker compose down -v` is the clean-reset command.
+      # AOF persistence keeps multisession exam and session state when the
+      # container is recreated. `docker compose down -v` is the clean reset.
       - redis-data:/data
     restart: unless-stopped
     networks:
@@ -235,11 +249,9 @@ services:
       IMAGES: "1"
       NETWORKS: "1"
       VOLUMES: "1"
-      EXEC: "1"
       INFO: "1"
       VERSION: "1"
       PING: "1"
-      EVENTS: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:

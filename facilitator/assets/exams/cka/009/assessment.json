@@ -295,7 +295,7 @@
       "id": "9",
       "namespace": "pending-lab",
       "machineHostname": "ckad9999",
-      "question": "Pod `pending-pod` in namespace `pending-lab` has been stuck `Pending` since it was created.\n\n1. Diagnose it: its `nodeSelector` requires the label `workload=batch`, and no node carries that label yet.\n2. The ops team wants this pod to run on node `k3d-cluster-agent-1` - make it schedulable there by labelling the node.\n3. Do NOT delete, recreate or edit the pod - its identity must not change. Fix it at the node.",
+      "question": "Pod `pending-pod` in namespace `pending-lab` has been stuck `Pending` since it was created.\n\n1. Diagnose it: its `nodeSelector` requires the label `workload=batch`, and no node carries that label yet.\n2. The ops team wants this pod to run on a worker node in this cluster - label the appropriate worker node so the pod becomes schedulable there.\n3. Do NOT delete, recreate or edit the pod - its identity must not change. Fix it at the node.",
       "concepts": [
         "troubleshooting",
         "pending pods",
@@ -306,14 +306,14 @@
       "verification": [
         {
           "id": "1",
-          "description": "Node k3d-cluster-agent-1 carries the label workload=batch",
+          "description": "A worker node carries the label workload=batch",
           "verificationScriptFile": "q9_s1_validate_label.sh",
           "expectedOutput": "0",
           "weightage": 3
         },
         {
           "id": "2",
-          "description": "Pod pending-pod is Running on k3d-cluster-agent-1",
+          "description": "Pod pending-pod is Running on a worker node with workload=batch",
           "verificationScriptFile": "q9_s2_validate_running.sh",
           "expectedOutput": "0",
           "weightage": 4

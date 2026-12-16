@@ -121,8 +121,10 @@ docker compose up -d
 docker compose down
 ```
 
-Redis writes AOF data to the `redis-data` volume, so `down` keeps exam and
-session state. To discard every exam/session record and start clean:
+With multisession enabled, Redis writes AOF data to the `redis-data` volume, so
+`down` keeps exam and session state. With multisession disabled, Redis does not
+persist: single-environment labs live in the `k8s-api-server` container, so a
+stack recreate resets them. To discard every exam/session record in either mode:
 
 ```bash
 docker compose down -v --remove-orphans

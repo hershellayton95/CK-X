@@ -78,7 +78,7 @@ wait_for_http() {
   local url=$1 tries=${2:-30} service=${3:-} internal=${4:-} i
   for i in $(seq 1 "$tries"); do
     if command -v curl >/dev/null 2>&1; then
-      curl -fsS -o /dev/null "$url" && return 0
+      curl -fsS --max-time 5 -o /dev/null "$url" && return 0
     elif [ -n "$service" ]; then
       docker compose exec -T "$service" wget -q -O /dev/null "$internal" 2>/dev/null && return 0
     fi

@@ -8,7 +8,7 @@ test('formatSseEvent emits one data frame', () => {
 });
 
 test('terminal statuses close the stream', () => {
-  for (const s of ['READY', 'PREPARATION_FAILED', 'CLEANUP_FAILED', 'EVALUATION_FAILED']) {
+  for (const s of ['READY', 'COMPLETED', 'CLEANING_UP', 'PREPARATION_FAILED', 'CLEANUP_FAILED', 'EVALUATION_FAILED']) {
     assert.equal(isTerminalStatus(s), true);
   }
   assert.equal(isTerminalStatus('PREPARING'), false);
@@ -71,4 +71,30 @@ test('terminal status ends the stream without starting timers', async () => {
   assert.ok(writes.some((chunk) => chunk.includes('"status":"READY"')));
   assert.equal(started, 0);
   assert.equal(ended, 1);
+});
+
+test('transient read failure emits stream-error and keeps streaming', async () => {
+  const req = new EventEmitter();
+  const writes = [];
+  let started = 0;
+  const res = {
+    setHeader() {},
+    flushHeaders() {},
+    write(chunk) { writes.push(chunk); },
+    end() {}
+  };
+
+  await streamExamStatus(req, res, {
+    getExamInfo: async () => { throw new Error('redis read failed'); },
+    getExamStatus: async () => 'PREPARING',
+    multisessionEnabled: true,
+    timers: {
+      setInterval() { started += 1; return started; },
+      clearInterval() {}
+    }
+  });
+
+  assert.ok(writes.some((chunk) => chunk.startsWith('event: stream-error')));
+  assert.equal(started, 2);
+  req.emit('close');
 });

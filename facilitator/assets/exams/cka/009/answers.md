@@ -259,9 +259,10 @@ kubectl -n pending-lab describe pod pending-pod | grep -A3 Events
 #   Warning  FailedScheduling  0/3 nodes are available: 3 node(s) didn't match Pod's node affinity/selector.
 
 # the fix is on the node, not the pod:
-kubectl label node k3d-cluster-agent-1 workload=batch
+kubectl get nodes
+kubectl label node <worker-node> workload=batch
 
-kubectl -n pending-lab get pod pending-pod -o wide   # Running on k3d-cluster-agent-1
+kubectl -n pending-lab get pod pending-pod -o wide   # Running on the labelled worker
 ```
 
 The pod must never be touched: its **UID is recorded at setup** and compared during validation, so `kubectl delete` + recreate fails even if the new pod looks identical. Editing the pod's `nodeSelector` away would also be a spec change - labelling the node is the only solution that satisfies the constraint. (Node labels are chosen here rather than the source's generic "investigate" list because taints/quota/affinity variants were already covered by cka-002 Q7, cka-005 Q11 and cka-006 Q4.)

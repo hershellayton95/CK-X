@@ -44,3 +44,9 @@ test('getHealth is degraded when Docker is down', async () => {
   assert.equal(result.healthy, false);
   assert.deepEqual(result.checks, { redis: 'ok', docker: 'down' });
 });
+
+test('checkRedis times out when ping never settles', async () => {
+  mock.method(redisClient, 'ping', () => new Promise(() => {}));
+  const result = await healthService.checkRedis(10);
+  assert.equal(result, 'down');
+});
