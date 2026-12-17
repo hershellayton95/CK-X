@@ -54,6 +54,15 @@ async function getClient() {
 }
 
 /**
+ * Ping Redis for readiness checks.
+ * @returns {Promise<string>} `PONG` when Redis responds
+ */
+async function ping() {
+  const client = await getClient();
+  return client.ping();
+}
+
+/**
  * Persist exam information (JSON)
  * @param {string} examId - Exam identifier
  * @param {Object} examInfo - JSON object containing exam information
@@ -367,6 +376,7 @@ module.exports = {
   // Connection
   connect,
   getClient,
+  ping,
   
   // Create operations
   persistExamInfo,

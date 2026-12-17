@@ -25,6 +25,7 @@ const sshRoutes = require('./routes/sshRoutes');
 const sessionRoutes = require('./routes/sessionRoutes');
 const examRoutes = require('./routes/examRoutes');
 const assessmentRoutes = require('./routes/assessmentRoutes');
+const healthRoutes = require('./routes/healthRoutes');
 const remoteDesktopRoutes = require('./routes/remoteDesktopRoutes');
 
 // Initialize Express app
@@ -48,6 +49,7 @@ app.use('/api/v1', sshRoutes);
 app.use('/api/v1/sessions', sessionRoutes);
 app.use('/api/v1/exams', examRoutes);
 app.use('/api/v1/assements', assessmentRoutes);
+app.use('/api/v1/health', healthRoutes);
 app.use('/api/v1/remote-desktop', remoteDesktopRoutes);
 
 // Root route
