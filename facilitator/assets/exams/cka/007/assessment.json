@@ -153,7 +153,7 @@
       "id": "5",
       "namespace": "maintenance",
       "machineHostname": "cka9999",
-      "question": "Node `k3d-cluster-agent-1` needs maintenance. In namespace `maintenance` the Deployment `critical-db` (3 replicas) runs the critical database, and a completed Job named `maintenance-marker` placed its pod on that node.\n\n1. Create a PodDisruptionBudget named `critical-db-pdb` for the `critical-db` Pods with `minAvailable: 2`, so maintenance can never take more than one replica down at a time.\n2. Cordon `k3d-cluster-agent-1`, then drain it. The drain must succeed despite DaemonSet-managed pods - use the appropriate `kubectl drain` flags.\n3. Confirm the `maintenance-marker` pod has been evicted (it is never recreated).\n4. Uncordon the node so it is schedulable again.\n5. `critical-db` must end up with 3 ready replicas.",
+      "question": "The worker node whose name ends in `-agent-1` needs maintenance. In namespace `maintenance` the Deployment `critical-db` (3 replicas) runs the critical database, and a completed Job named `maintenance-marker` placed its pod on that node.\n\n1. Create a PodDisruptionBudget named `critical-db-pdb` for the `critical-db` Pods with `minAvailable: 2`, so maintenance can never take more than one replica down at a time.\n2. Cordon that node, then drain it. The drain must succeed despite DaemonSet-managed pods - use the appropriate `kubectl drain` flags.\n3. Confirm the `maintenance-marker` pod has been evicted (it is never recreated).\n4. Uncordon the node so it is schedulable again.\n5. `critical-db` must end up with 3 ready replicas.",
       "concepts": [
         "poddisruptionbudgets",
         "node drain",
@@ -171,7 +171,7 @@
         },
         {
           "id": "2",
-          "description": "Node k3d-cluster-agent-1 is schedulable (not cordoned)",
+          "description": "Worker node whose name ends in -agent-1 is schedulable (not cordoned)",
           "verificationScriptFile": "q5_s2_validate_uncordon.sh",
           "expectedOutput": "0",
           "weightage": 2
@@ -196,7 +196,7 @@
       "id": "6",
       "namespace": "admin1401",
       "machineHostname": "cka9999",
-      "question": "In namespace `admin1401` a Secret named `dotfile-secret` already exists. Create a Pod named `secret-1401`:\n\n1. Image `busybox:1.36`, container named `secret-admin`, command `sleep 4800`.\n2. Mount the Secret `dotfile-secret` as a **read-only** volume named `secret-volume` at `/etc/secret-volume`.\n3. Schedule the pod on node `k3d-cluster-agent-0` (add a nodeSelector).\n4. The pod must be Running.",
+      "question": "In namespace `admin1401` a Secret named `dotfile-secret` already exists. Create a Pod named `secret-1401`:\n\n1. Image `busybox:1.36`, container named `secret-admin`, command `sleep 4800`.\n2. Mount the Secret `dotfile-secret` as a **read-only** volume named `secret-volume` at `/etc/secret-volume`.\n3. Schedule the pod on the worker node whose name ends in `-agent-0` (add a nodeSelector).\n4. The pod must be Running.",
       "concepts": [
         "secrets",
         "volumes",
@@ -213,7 +213,7 @@
         },
         {
           "id": "2",
-          "description": "Pod secret-1401 has nodeSelector kubernetes.io/hostname=k3d-cluster-agent-0",
+          "description": "Pod secret-1401 has a nodeSelector pinning it to the worker node whose name ends in -agent-0",
           "verificationScriptFile": "q6_s2_validate_node.sh",
           "expectedOutput": "0",
           "weightage": 2
@@ -343,7 +343,7 @@
       "id": "10",
       "namespace": "init-ex",
       "machineHostname": "cka9999",
-      "question": "In namespace `init-ex` create a Pod named `init-demo`:\n\n1. Main container named `app`, image `nginx:1.27`.\n2. An **init container** named `init-setup`, image `busybox:1.36`, running `sh -c 'echo preparing; sleep 10'` - it must complete before the main container starts.\n3. Label the Pod `app=init-demo`.\n4. Schedule the Pod on node `k3d-cluster-agent-0` (add a nodeSelector).\n5. The Pod must be Running and Ready.",
+      "question": "In namespace `init-ex` create a Pod named `init-demo`:\n\n1. Main container named `app`, image `nginx:1.27`.\n2. An **init container** named `init-setup`, image `busybox:1.36`, running `sh -c 'echo preparing; sleep 10'` - it must complete before the main container starts.\n3. Label the Pod `app=init-demo`.\n4. Schedule the Pod on the worker node whose name ends in `-agent-0` (add a nodeSelector).\n5. The Pod must be Running and Ready.",
       "concepts": [
         "init containers",
         "pod lifecycle",
@@ -359,7 +359,7 @@
         },
         {
           "id": "2",
-          "description": "Pod init-demo has nodeSelector kubernetes.io/hostname=k3d-cluster-agent-0",
+          "description": "Pod init-demo has a nodeSelector pinning it to the worker node whose name ends in -agent-0",
           "verificationScriptFile": "q10_s2_validate_node.sh",
           "expectedOutput": "0",
           "weightage": 2

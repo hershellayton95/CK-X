@@ -43,6 +43,28 @@ irm  https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.ps1
 ### Manual Installation
 For detailed installation instructions, please refer to our [Deployment Guide](scripts/COMPOSE-DEPLOY.md).
 
+Before the first deploy, run the host preflight (Docker access, socket, kernel
+modules, and production secrets); see [docs/security.md](docs/security.md) for
+the threat model:
+
+```bash
+bash scripts/preflight.sh
+```
+
+Then build and start. The helper runs preflight, `docker compose build`, waits for
+health checks, and prints the URL; `--skip-preflight` is available if you
+already ran it:
+
+```bash
+./compose-deploy.sh
+```
+
+Manual equivalent:
+
+```bash
+docker compose up -d --build --wait
+```
+
 ### Multisession Mode
 
 By default the stack runs one lab environment. To run 2–5 candidates
@@ -68,8 +90,10 @@ nginx is published, at `http://localhost:30080`.
 Budget roughly 5 GB RAM and 2.5 CPU per session, set `MAX_SESSIONS` to match the
 host, and see [docs/multisession.md](docs/multisession.md) for prerequisites,
 capacity, operations, troubleshooting, and rollback. Multisession needs the
-host Docker socket, the k3s netfilter kernel modules, and a stable
-`SESSION_SECRET`/`INTERNAL_TOKEN`; production refuses to start without them.
+k3s netfilter kernel modules and stable `SESSION_SECRET`/`INTERNAL_TOKEN`;
+production refuses to start without them. The facilitator reaches Docker
+through a restricted socket proxy, not a host socket mount; see
+[docs/security.md](docs/security.md).
 
 ## Testing
 
@@ -80,8 +104,9 @@ cd facilitator
 npm test
 ```
 
-For a running stack, check the health endpoint and the multisession admin
-listing:
+For a running stack, `/health` is full readiness (Redis and Docker must both
+answer) and `/nginx-health` is static nginx liveness. The multisession admin
+listing requires the admin token:
 
 ```bash
 curl http://localhost:30080/health
@@ -90,9 +115,20 @@ curl -H "X-Admin-Token: $ADMIN_TOKEN" \
 ```
 
 End-to-end verification means starting a real lab and exercising setup,
-questions, evaluation, and cleanup. In multisession mode, start two labs and
-confirm each gets its own `ckx-<session-id>-*` containers, cluster, and
-kubeconfig; see [docs/multisession.md](docs/multisession.md).
+questions, evaluation, and cleanup. The in-repo harness does that against a
+running stack (or an exclusive managed stack) and verifies two concurrent labs,
+session isolation, the socket-proxy boundary, SSE progress, grading, restart
+persistence, and cleanup:
+
+```bash
+bash tests/e2e/multisession-smoke.sh
+E2E_MANAGE_STACK=1 E2E_BUILD=1 bash tests/e2e/multisession-smoke.sh
+```
+
+See [tests/e2e/README.md](tests/e2e/README.md) for prerequisites and fault
+cleanup. In multisession mode, confirm each lab gets its own `ckx-<session-id>-*`
+containers, cluster, and kubeconfig; see
+[docs/multisession.md](docs/multisession.md).
 
 ## Community & Support
 

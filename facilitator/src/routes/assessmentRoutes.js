@@ -4,7 +4,7 @@ const assessmentController = require('../controllers/assessmentController');
 const router = express.Router();
 
 /**
- * @route GET /api/v1/assements
+ * @route GET /api/v1/assessments
  * @desc Get all assessments
  * @access Public
  */

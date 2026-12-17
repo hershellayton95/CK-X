@@ -2,6 +2,12 @@
 
 This document contains detailed solutions for the CKA exam questions. Each solution includes step-by-step instructions and explanations.
 
+> **Worker node names.** Node names include the cluster name:
+> `k3d-cluster-agent-N` in single-environment mode, `k3d-ckx-<id>-agent-N` in
+> a multisession lab. Solutions below write `<worker-0>` and `<worker-1>` for
+> the worker whose name ends in `-agent-0` and `-agent-1`; check
+> `kubectl get nodes` and substitute the real node name.
+
 ## Question 1: Dynamic PVC and Pod
 
 ### Solution
@@ -79,7 +85,7 @@ spec:
         - key: kubernetes.io/hostname
           operator: In
           values:
-          - k3d-cluster-agent-0
+          - <worker-0>
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -163,7 +169,7 @@ spec:
 ### Solution
 ```bash
 # Label the node
-kubectl label node k3d-cluster-agent-1 disk=ssd
+kubectl label node <worker-1> disk=ssd
 ```
 
 ```yaml
@@ -234,7 +240,7 @@ spec:
 
 ### Solution
 ```bash
-kubectl taint node k3d-cluster-agent-1 special-workload=true:NoSchedule
+kubectl taint node <worker-1> special-workload=true:NoSchedule
 ```
 
 ```yaml

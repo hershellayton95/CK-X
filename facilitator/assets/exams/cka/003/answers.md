@@ -2,6 +2,12 @@
 
 Solutions for all 16 questions, ordered simple to hard.
 
+> **Worker node names.** Node names include the cluster name:
+> `k3d-cluster-agent-N` in single-environment mode, `k3d-ckx-<id>-agent-N` in
+> a multisession lab. Solutions below write `<worker-0>` and `<worker-1>` for
+> the worker whose name ends in `-agent-0` and `-agent-1`; check
+> `kubectl get nodes` and substitute the real node name.
+
 ## Question 1: List Worker Nodes
 
 ### Solution
@@ -13,7 +19,7 @@ kubectl get nodes --no-headers | awk '$1 !~ /server-0/ {print $1}' > /tmp/exam/n
 
 ### Explanation
 
-`kubectl get nodes` shows every node including the control-plane (`k3d-cluster-server-0`). We filter out the server node so only the worker agents (`k3d-cluster-agent-0`, `k3d-cluster-agent-1`, ...) end up in the file. You can also use `kubectl get nodes -l node-role.kubernetes.io/agent` or JSONPath:
+`kubectl get nodes` shows every node including the control-plane (`k3d-cluster-server-0`, or `k3d-ckx-<id>-server-0` in a multisession lab). We filter out the server node so only the worker agents (`...-agent-0`, `...-agent-1`, ...) end up in the file. You can also use `kubectl get nodes -l node-role.kubernetes.io/agent` or JSONPath:
 
 ```bash
 kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | grep -v server-0 > /tmp/exam/nodes.txt
@@ -56,7 +62,7 @@ The label `app=web` lets you select all three pods with `-l app=web`. Writing th
 ### Solution
 
 ```bash
-kubectl label node k3d-cluster-agent-1 disk=ssd
+kubectl label node <worker-1> disk=ssd
 
 cat <<EOF | kubectl apply -f -
 apiVersion: v1
@@ -447,8 +453,8 @@ This mirrors real incident triage: separate symptoms (pods not Ready, service no
 ### Solution
 
 ```bash
-kubectl uncordon k3d-cluster-agent-1
-kubectl taint nodes k3d-cluster-agent-1 dedicated=critical:NoSchedule-
+kubectl uncordon <worker-1>
+kubectl taint nodes <worker-1> dedicated=critical:NoSchedule-
 
 kubectl rollout restart deployment/critical-app -n maintenance
 kubectl rollout status deployment/critical-app -n maintenance

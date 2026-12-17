@@ -197,12 +197,26 @@ services:
   redis:
     image: redis:alpine
     hostname: redis
-    command: ["redis-server", "--appendonly", "yes"]
+    # Persist only in multisession mode. Single-environment labs live inside
+    # the k8s-api-server container, which `docker compose down` recreates empty;
+    # keeping Redis state there would resume a READY exam with no cluster.
+    # `--dir /tmp` also ignores any stale /data snapshot left by an earlier run.
+    command:
+      - sh
+      - -c
+      - |
+        if [ "$$MULTISESSION_ENABLED" = "true" ]; then
+          exec redis-server --appendonly yes --dir /data
+        else
+          exec redis-server --appendonly no --save "" --dir /tmp
+        fi
     expose:
       - "6379"
+    environment:
+      - MULTISESSION_ENABLED=${MULTISESSION_ENABLED:-false}
     volumes:
-      # AOF persistence keeps exam and session state when the container is
-      # recreated. `docker compose down -v` is the clean-reset command.
+      # AOF persistence keeps multisession exam and session state when the
+      # container is recreated. `docker compose down -v` is the clean reset.
       - redis-data:/data
     restart: unless-stopped
     networks:
@@ -221,6 +235,42 @@ services:
       timeout: 5s
       retries: 3
 
+  # Restricted Docker API gateway. The facilitator never mounts the host
+  # socket; it reaches only the endpoint groups enabled here over this
+  # internal-only network. Candidate containers never join it.
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+    hostname: docker-socket-proxy
+    environment:
+      # POST is the method gate for non-GET calls; the path groups below still
+      # restrict which endpoints are reachable.
+      POST: "1"
+      CONTAINERS: "1"
+      IMAGES: "1"
+      NETWORKS: "1"
+      VOLUMES: "1"
+      INFO: "1"
+      VERSION: "1"
+      PING: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - ckx-docker-proxy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.2"
+          memory: 128M
+        reservations:
+          cpus: "0.05"
+          memory: 32M
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:2375/version"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # Facilitator Service
   facilitator:
     image: ${CKX_REGISTRY:-ckx}/ck-x-facilitator:${SESSION_IMAGE_TAG:-dev}
@@ -229,12 +279,6 @@ services:
       dockerfile: Dockerfile
     hostname: facilitator
     container_name: ckx-facilitator
-    # The facilitator talks to the host Docker daemon to provision per-session
-    # environments. Running as root is an MVP trade-off for socket permissions;
-    # M7 hardening replaces this with a restricted socket proxy.
-    user: "0:0"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
     expose:
       - "3000"
     environment:
@@ -246,6 +290,9 @@ services:
       - LOG_LEVEL=info
       - REDIS_HOST=redis
       - REDIS_PORT=6379
+      # Session provisioning goes through the restricted proxy, not the host
+      # socket mount.
+      - DOCKER_HOST=tcp://docker-socket-proxy:2375
       # Multisession (see docs/multisession.md). Flag defaults to false so the
       # current single-environment flow is unchanged.
       - MULTISESSION_ENABLED=${MULTISESSION_ENABLED:-false}
@@ -267,10 +314,15 @@ services:
       - SELF_CONTAINER_NAME=ckx-facilitator
     restart: unless-stopped
     depends_on:
-      - jumphost
-      - redis
+      jumphost:
+        condition: service_started
+      redis:
+        condition: service_started
+      docker-socket-proxy:
+        condition: service_healthy
     networks:
       - ckx-network
+      - ckx-docker-proxy
     deploy:
       resources:
         limits:
@@ -289,6 +341,13 @@ networks:
   ckx-network:
     name: ckx-network
     driver: bridge
+
+  # Control-plane only: docker-socket-proxy plus the facilitator. Never attach
+  # a session stack or a candidate-facing container here.
+  ckx-docker-proxy:
+    name: ckx-docker-proxy
+    driver: bridge
+    internal: true
 
   # Shared control network: the webapp reaches every session's desktop and
   # terminal here. Session stacks join it as an external network, so no

@@ -1,8 +1,11 @@
 #!/bin/bash
 # Setup for Question 2: readiness probe checks a path the app does not serve
 # (source: kubeskills/cka-under-pressure variation-b; nginx answers on /)
+# Node names include the cluster name; resolve the worker instead of hardcoding it.
+. "$(dirname "$0")/../lib/nodes.sh"
+WORKER0=$(worker_node 0) || { echo "Unable to find the worker node whose name ends in -agent-0"; exit 1; }
 kubectl create namespace drill-variation-b --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -f - <<'EOF'
+kubectl apply -f - <<EOF
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -19,7 +22,7 @@ spec:
         app.kubernetes.io/name: web
     spec:
       nodeSelector:
-        kubernetes.io/hostname: k3d-cluster-agent-0
+        kubernetes.io/hostname: $WORKER0
       containers:
         - name: nginx
           image: nginx:1.27
@@ -60,7 +63,7 @@ spec:
         app: report
     spec:
       nodeSelector:
-        kubernetes.io/hostname: k3d-cluster-agent-0
+        kubernetes.io/hostname: $WORKER0
       containers:
         - name: report
           image: busybox:1.36

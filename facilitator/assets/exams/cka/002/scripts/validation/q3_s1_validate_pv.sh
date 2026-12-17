@@ -1,6 +1,10 @@
 #!/bin/bash
 set -e
 
+# Node names include the cluster name; resolve the worker instead of hardcoding it.
+. "$(dirname "$0")/../lib/nodes.sh"
+WORKER0=$(worker_node 0)
+
 # Check if PV exists
 kubectl get pv manual-pv || {
     echo "PV manual-pv not found"
@@ -30,8 +34,8 @@ fi
 
 # Validate node affinity
 NODE_HOSTNAME=$(kubectl get pv manual-pv -o jsonpath='{.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[?(@.key=="kubernetes.io/hostname")].values[0]}')
-if [[ "$NODE_HOSTNAME" != "k3d-cluster-agent-0" ]]; then
-    echo "Incorrect node affinity. Expected 'k3d-cluster-agent-0', got '$NODE_HOSTNAME'"
+if [[ "$NODE_HOSTNAME" != "$WORKER0" ]]; then
+    echo "Incorrect node affinity. Expected '$WORKER0', got '$NODE_HOSTNAME'"
     exit 1
 fi
 

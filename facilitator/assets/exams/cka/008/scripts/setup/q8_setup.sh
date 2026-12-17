@@ -3,6 +3,11 @@ set -e
 # Setup for Question 8: create a worker node running an older Kubernetes version.
 # k3d cannot upgrade a node in place, so the student must delete this node and
 # create it again with the same k3s image as the control plane.
+. "$(dirname "$0")/../lib/nodes.sh"
+CLUSTER=$(cluster_name) || {
+  echo "Unable to determine the k3d cluster name"
+  exit 1
+}
 mkdir -p /tmp/exam/8
 
 ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 \
@@ -13,7 +18,7 @@ OLD_IMAGE=rancher/k3s:v1.30.6-k3s1
 for attempt in 1 2 3; do
   if ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 \
     candidate@k8s-api-server \
-    "k3d node create cka-node1 --cluster cluster --role agent --image $OLD_IMAGE --wait" >/dev/null 2>&1; then
+    "k3d node create cka-node1 --cluster '$CLUSTER' --role agent --image $OLD_IMAGE --wait" >/dev/null 2>&1; then
     break
   fi
   sleep 5

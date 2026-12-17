@@ -240,11 +240,12 @@ chmod +x /tmp/exam/7/node.sh /tmp/exam/7/pod.sh
 
 The cluster runs on k3d/k3s, so there is no kubeadm upgrade path. `k3d` cannot upgrade a node in place; the equivalent of "update the node and join it" is to delete the outdated node and create it again with the same k3s image as the control plane.
 
-Find the control-plane version and image:
+Find the control-plane node, its version and image. Its name includes the cluster name, so discover it from the `-server-0` suffix:
 
 ```bash
-kubectl get node k3d-cluster-server-0
-ssh k8s-api-server "docker inspect k3d-cluster-server-0 --format '{{.Config.Image}}'"
+CP=$(kubectl get nodes -o name | sed 's|node/||' | grep -- '-server-0$')
+kubectl get node "$CP"
+ssh k8s-api-server "docker inspect $CP --format '{{.Config.Image}}'"
 ```
 
 The image is `rancher/k3s:v1.31.5-k3s1`, matching `VERSION v1.31.5+k3s1`.
@@ -262,24 +263,26 @@ k3d node delete k3d-cka-node1-0
 
 `k3d node list` shows `k3d-cka-node1-0` as `exited`, and `kubectl get nodes` shows it as `NotReady`.
 
-Back on `cka9999`, remove the stale Node object and create the node again with the control-plane image:
+Back on `cka9999`, remove the stale Node object and create the node again with the control-plane image. Derive the k3d cluster name from the kubeconfig context (`cluster` in single-environment mode, `ckx-<id>` in multisession):
 
 ```bash
 kubectl delete node k3d-cka-node1-0 --ignore-not-found
 
+CLUSTER=$(kubectl config current-context | sed 's/^k3d-//')
 ssh k8s-api-server \
-  "k3d node create cka-node1 --cluster cluster --role agent \
+  "k3d node create cka-node1 --cluster '$CLUSTER' --role agent \
    --image rancher/k3s:v1.31.5-k3s1 --wait"
 ```
 
 The new node is `k3d-cka-node1-0` and joins the cluster automatically. Verify:
 
 ```bash
+CP=$(kubectl get nodes -o name | sed 's|node/||' | grep -- '-server-0$')
 kubectl get nodes
 kubectl get node k3d-cka-node1-0 -o wide
 ```
 
-`k3d-cka-node1-0` must be `Ready` and show the same `VERSION` as `k3d-cluster-server-0` (`v1.31.5+k3s1`).
+`k3d-cka-node1-0` must be `Ready` and show the same `VERSION` as the control-plane node (`v1.31.5+k3s1`).
 
 ## Question 9: Contact the Kubernetes API from a Pod
 
@@ -637,7 +640,7 @@ Find the node it runs on:
 kubectl -n project-tiger get pod tigers-reunite -o wide
 ```
 
-The cluster nodes are containers on `k8s-api-server`, so `crictl` runs on the node through `docker exec`. Replace `<node>` with the node name, for example `k3d-cluster-agent-0`:
+The cluster nodes are containers on `k8s-api-server`, so `crictl` runs on the node through `docker exec`. Replace `<node>` with the node name, for example `k3d-cluster-agent-0` in single-environment mode or `k3d-ckx-<id>-agent-0` in a multisession lab:
 
 ```bash
 ssh k8s-api-server "docker exec <node> crictl pods --name tigers-reunite -q"

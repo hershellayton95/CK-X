@@ -6,6 +6,8 @@ const config = require('../config');
 const fs = require('fs');
 const path = require('path');
 const redisClient = require('../utils/redisClient');
+const examStatusService = require('../services/examStatusService');
+const examEventsService = require('../services/examEventsService');
 
 /**
  * Create a new exam
@@ -400,32 +402,54 @@ async function getExamStatus(req, res) {
 
     // Return the exam status and any additional info. `phase` lets the browser
     // describe the step it is waiting on instead of a single generic message.
-    const phase = examStatus === 'READY'
-      ? 'ready'
-      : (config.multisession.enabled &&
-          (examStatus === 'PROVISIONING' || examStatus === 'CREATED'))
-        ? 'containers'
-        : 'cluster';
-
-    const message = phase === 'ready'
-      ? 'Exam environment is ready'
-      : phase === 'containers'
-        ? 'Starting session containers'
-        : 'Creating Kubernetes cluster and running lab setup';
-
-    return res.status(200).json({
-      id: examId,
-      status: examStatus || 'UNKNOWN',
-      phase,
-      warmUpTimeInSeconds: examInfo.warmUpTimeInSeconds || 180,
-      message
-    });
+    return res.status(200).json(examStatusService.buildStatusPayload(
+      examId,
+      examInfo,
+      examStatus,
+      { multisessionEnabled: config.multisession.enabled }
+    ));
   } catch (error) {
     logger.error('Error retrieving exam status', { error: error.message });
     return res.status(500).json({ 
       error: 'Failed to retrieve exam status',
       message: error.message
     });
+  }
+}
+
+/**
+ * Stream exam status as server-sent events. The polling endpoint above remains
+ * available as a fallback.
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ */
+async function streamExamStatus(req, res) {
+  const examId = req.params.examId;
+  logger.info('Received request to stream exam status', { examId });
+
+  try {
+    const examInfo = await redisClient.getExamInfo(examId);
+    if (!examInfo) {
+      return res.status(404).json({
+        error: 'Not Found',
+        message: 'Exam not found'
+      });
+    }
+
+    return await examEventsService.streamExamStatus(req, res, {
+      getExamInfo: () => redisClient.getExamInfo(examId),
+      getExamStatus: () => redisClient.getExamStatus(examId),
+      multisessionEnabled: config.multisession.enabled
+    });
+  } catch (error) {
+    logger.error('Error streaming exam status', { examId, error: error.message });
+    if (!res.headersSent) {
+      return res.status(500).json({
+        error: 'Failed to stream exam status',
+        message: error.message
+      });
+    }
+    return res.end();
   }
 }
 
@@ -524,6 +548,7 @@ module.exports = {
   endExam,
   getExamAnswers,
   getExamStatus,
+  streamExamStatus,
   getExamResult,
   updateExamEvents
 }; 
