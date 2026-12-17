@@ -27,7 +27,8 @@ browser :30080
    |
  nginx --> webapp ------> facilitator ------> Redis (sessions + exam data)
    |          |                |
-   |          |                +--> Docker socket --> ckx-<sid>-* compose stack
+   |          |                +--> docker-socket-proxy --> Docker API
+   |          |                        (control-plane network only)
    |          |
    |          +--> shared ckx-sessions network --> per-session desktop/terminal
    |
@@ -44,7 +45,14 @@ browser :30080
   keep the single-environment `ssh candidate@<category>9999` flow (the jumphost
   hostname follows the lab category, e.g. `cka9999`). The k3d cluster is
   `ckx-<first 12 hex of the session id>`; its kubeconfig context is
-  `k3d-ckx-<first 12 hex of the session id>`.
+  `k3d-ckx-<first 12 hex of the session id>`. Its nodes are named
+  `k3d-ckx-<first 12 hex of the session id>-server-0` and
+  `k3d-ckx-<first 12 hex of the session id>-agent-N`. Lab scripts must not
+  hardcode cluster or node names: discover the control-plane node by its
+  `-server-0` suffix and workers by the `-agent-N` suffix (see
+  `docs/how-to-add-new-labs.md`). A fixed name is allowed only for an
+  auxiliary node the lab itself creates and controls, such as `cka-008` Q8's
+  `k3d-cka-node1-0`.
 - **Identity**: `POST /api/v1/exams` creates a Redis session record and sets an
   HMAC-signed, HttpOnly `ckx_session` cookie. Every `/exams/:examId/*` route
   requires both a live session and ownership of that exam.
@@ -97,8 +105,9 @@ Copy `.env.example` to `.env` and fill in the secrets before enabling.
 
 The facilitator provisions one Docker Compose stack per candidate:
 
-- the host Docker socket mounted into the facilitator
-  (`/var/run/docker.sock`);
+- the host Docker socket mounted read-only into `docker-socket-proxy`, not into
+  the facilitator; the facilitator reaches the proxy over the internal
+  `ckx-docker-proxy` network with only the endpoint groups it needs;
 - the facilitator image includes the Docker CLI and compose plugin;
 - all images available with the same `SESSION_IMAGE_TAG`: build them locally
   (`docker compose build`, default tag `dev`) or pull them from the registry
@@ -113,9 +122,10 @@ still required. A kernel upgraded without a reboot usually has no matching
 modules in `/lib/modules`; boot into the installed kernel before running
 cluster labs.
 
-The facilitator currently runs as root inside its container to access the
-Docker socket. This is an MVP trade-off; a follow-up hardening change replaces
-it with a restricted socket proxy.
+The facilitator runs as the image's non-root user and has no host socket
+mount. Candidate containers never join `ckx-docker-proxy`; the proxy allowlist
+is a reduction in exposure, not a sandbox. See
+[security.md](security.md) for the full threat model.
 
 ## Security and preflight
 
@@ -242,11 +252,15 @@ Useful knobs:
 
 State persistence:
 
-- Redis writes AOF data to the `redis-data` volume, so exam and session records
-  survive container recreation and `docker compose up -d` after an image change.
-- `docker compose down` keeps the volume and therefore keeps state.
-- `docker compose down -v` deletes the volume and is the clean-reset command
-  when you want to discard every exam and session record.
+- With `MULTISESSION_ENABLED=true`, Redis writes AOF data to the `redis-data`
+  volume, so exam and session records survive container recreation and
+  `docker compose up -d` after an image change. `docker compose down` keeps the
+  volume and therefore keeps state; `docker compose down -v` deletes it and is
+  the clean-reset command.
+- With multisession disabled, Redis runs without persistence. Single-environment
+  labs live inside the `k8s-api-server` container, which `docker compose down`
+  recreates empty; persisting exam records would resume a `READY` exam with no
+  cluster. Use multisession when state must survive a stack recreate.
 
 Secret rotation:
 

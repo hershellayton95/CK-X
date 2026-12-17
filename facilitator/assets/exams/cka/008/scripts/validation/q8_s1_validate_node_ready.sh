@@ -1,4 +1,6 @@
 #!/bin/bash
+# The lab's Q8 setup creates this auxiliary node with a fixed name so both the
+# question and validation can address it. The cluster name is not part of it.
 NODE=k3d-cka-node1-0
 if ! kubectl get node "$NODE" >/dev/null 2>&1; then
   echo "❌ Node $NODE does not exist"

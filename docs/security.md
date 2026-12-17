@@ -31,17 +31,16 @@ not to host untrusted tenants or mutually hostile users.
 - **Docker API surface.** The facilitator talks to the Docker API through a
   dedicated socket proxy on an internal-only network. The proxy mounts the
   host socket read-only and exposes only the endpoint groups the facilitator
-  needs (containers, images, networks, volumes, exec, info, version, ping).
+  needs (containers, images, networks, volumes, info, version, ping).
   The proxy is the only service on that network besides the facilitator.
 
 ## What the socket proxy is not
 
 The proxy endpoint allowlist is not a sandbox. Access to `CONTAINERS`,
-`EXEC`, or `IMAGES` is effectively root-equivalent on a Docker host: a caller
-that can create containers or exec into them can mount host paths. The proxy
-reduces accidental and opportunistic access; it does not make the Docker
-socket safe for untrusted code. Never attach candidate containers to the proxy
-network.
+`IMAGES`, or `VOLUMES` is effectively root-equivalent on a Docker host: a
+caller that can create containers can mount host paths. The proxy reduces
+accidental and opportunistic access; it does not make the Docker socket safe
+for untrusted code. Never attach candidate containers to the proxy network.
 
 ## Secrets
 

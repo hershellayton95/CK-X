@@ -52,7 +52,9 @@ module_available() {
 port_in_use() {
   local port=$1
   if command -v ss >/dev/null 2>&1; then
-    ss -ltn 2>/dev/null | awk '{print $4}' | grep -q ":$port$"
+    # No `grep -q`: with pipefail, grep closing the pipe early can surface
+    # awk's SIGPIPE status and report the port as free.
+    ss -ltn 2>/dev/null | awk '{print $4}' | grep ":$port$" >/dev/null 2>&1
   elif command -v lsof >/dev/null 2>&1; then
     lsof -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1
   else
@@ -87,21 +89,33 @@ else
   error 'Docker daemon is not reachable (is it running and can this user access it?)'
 fi
 
-socket_path=${DOCKER_SOCKET:-/var/run/docker.sock}
-if [ -n "${DOCKER_HOST:-}" ] && [ "${DOCKER_HOST#unix://}" = "$DOCKER_HOST" ]; then
-  ok "Docker host is remote ($DOCKER_HOST); skipping local socket check"
-elif [ -S "$socket_path" ]; then
-  if [ -r "$socket_path" ] && [ -w "$socket_path" ]; then
-    ok "Docker socket is writable ($socket_path)"
-  else
-    error "Docker socket is not readable/writable by this user ($socket_path)"
-  fi
+if [ -n "${DOCKER_HOST:-}" ]; then
+  case "$DOCKER_HOST" in
+    unix://*) socket_path=${DOCKER_HOST#unix://} ;;
+    *)
+      ok 'Docker host is remote; skipping local socket check'
+      socket_path=''
+      ;;
+  esac
 else
-  error "Docker socket not found ($socket_path)"
+  socket_path=${DOCKER_SOCKET:-/var/run/docker.sock}
+fi
+if [ -n "$socket_path" ]; then
+  if [ -S "$socket_path" ]; then
+    if [ -r "$socket_path" ] && [ -w "$socket_path" ]; then
+      ok "Docker socket is writable ($socket_path)"
+    else
+      error "Docker socket is not readable/writable by this user ($socket_path)"
+    fi
+  else
+    error "Docker socket not found ($socket_path)"
+  fi
 fi
 
 # --- Multisession secrets and kernel modules ------------------------------
 modules=(vxlan br_netfilter xt_comment xt_multiport xt_addrtype)
+host_linux=0
+[ "$(uname -s)" = "Linux" ] && host_linux=1
 
 if [ "$MULTISESSION_ENABLED" = "true" ]; then
   if [ "${#SESSION_SECRET}" -ge 32 ]; then
@@ -114,14 +128,18 @@ if [ "$MULTISESSION_ENABLED" = "true" ]; then
   else
     error 'INTERNAL_TOKEN must be at least 16 characters when multisession is enabled'
   fi
-  for module in "${modules[@]}"; do
-    if module_available "$module"; then
-      ok "kernel module $module available"
-    else
-      error "kernel module $module is not available (nested k3s cannot start)"
-    fi
-  done
-else
+  if [ "$host_linux" = 1 ]; then
+    for module in "${modules[@]}"; do
+      if module_available "$module"; then
+        ok "kernel module $module available"
+      else
+        error "kernel module $module is not available (nested k3s cannot start)"
+      fi
+    done
+  else
+    warning 'cannot inspect kernel modules from a non-Linux host; Docker Desktop must provide them'
+  fi
+elif [ "$host_linux" = 1 ]; then
   for module in "${modules[@]}"; do
     if ! module_available "$module"; then
       warning "kernel module $module is not available; multisession labs will not start"

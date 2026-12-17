@@ -69,6 +69,13 @@ router.get('/:examId/status', attachSession, requireExamOwnership, examControlle
 router.get('/:examId/result', attachSession, requireExamOwnership, examController.getExamResult);
 
 /**
+ * @route GET /api/v1/exams/:examId/events
+ * @desc Stream exam status as server-sent events
+ * @access Public
+ */
+router.get('/:examId/events', attachSession, requireExamOwnership, examController.streamExamStatus);
+
+/**
  * @route POST /api/v1/exams/:examId/events
  * @desc Update exam events
  * @access Public

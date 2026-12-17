@@ -3,13 +3,18 @@ set -e
 # Setup for Question 14: build a kubeadm-style PKI directory at the default
 # kubeadm location from the k3s control-plane certificates, so the real kubeadm
 # cert commands work without --cert-dir.
+. "$(dirname "$0")/../lib/nodes.sh"
+CP=$(control_plane_node) || {
+  echo "WARNING: control-plane node not found for Question 14"
+  exit 0
+}
 PKI=/etc/kubernetes/pki
 mkdir -p "$PKI" /tmp/exam/14
 
 copy_tls_file() {
   ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 \
     candidate@k8s-api-server \
-    "docker exec k3d-cluster-server-0 cat /var/lib/rancher/k3s/server/tls/$1" \
+    "docker exec '$CP' cat /var/lib/rancher/k3s/server/tls/$1" \
     > "$PKI/$2" 2>/dev/null
 }
 

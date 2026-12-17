@@ -150,6 +150,19 @@ cleanup() {
     remove_session_resources "$sid"
   done
 
+  local leak=0
+  resolved=$(session_ids_for_created_exams)
+  [ -z "$resolved" ] || leak=1
+  for sid in "${test_sids[@]}" $resolved; do
+    [ -z "$(docker ps -aq --filter "label=ckx.session=$sid")" ] || leak=1
+    [ -z "$(docker network ls -q --filter "label=ckx.session=$sid")" ] || leak=1
+    [ -z "$(docker volume ls -q --filter "label=ckx.session=$sid")" ] || leak=1
+  done
+  if [ "$leak" = 1 ]; then
+    echo 'CLEANUP FAILED: session records or labeled resources remain' >&2
+    status=2
+  fi
+
   if [ "$E2E_MANAGE_STACK" = 1 ]; then
     compose down -v --remove-orphans >/dev/null 2>&1 || true
     [ -n "$env_file" ] && rm -f "$env_file"
@@ -188,6 +201,9 @@ EOF
     compose build
   fi
   echo '== start managed stack =='
+  # Start from a clean project: a SIGKILLed run can leave Redis session
+  # records and managed containers behind.
+  compose down -v --remove-orphans >/dev/null 2>&1 || true
   compose up -d --wait --remove-orphans
 }
 
@@ -229,6 +245,24 @@ create_lab() {
   CREATED_EXAM=$(json_field "$body" id)
   created_exams+=("$CREATED_EXAM")
   created_jars+=("$jar")
+}
+
+check_assessment_routes() {
+  local path code
+  for path in assessments assements; do
+    code=$(curl -sS -o "$tmp/labs-$path.json" -w '%{http_code}' \
+      "$BASE_URL/facilitator/api/v1/$path/")
+    echo "  /api/v1/$path/: HTTP $code"
+    [ "$code" = 200 ] || return 1
+    python3 - "$tmp/labs-$path.json" <<'PY'
+import json, sys
+labs = json.load(open(sys.argv[1]))
+assert isinstance(labs, list) and labs, 'expected a non-empty lab list'
+for lab in labs:
+    assert lab.get('id') and lab.get('assetPath'), lab
+print(f'  {len(labs)} labs listed')
+PY
+  done
 }
 
 wait_ready() {
@@ -322,6 +356,47 @@ check_proxy_isolation() {
     return 1
   fi
   echo '  proxy network and facilitator configuration are isolated'
+
+  local code
+  code=$(curl -sS -o /dev/null -w '%{http_code}' \
+    "$BASE_URL/facilitator/api/v1/sessions")
+  [ "$code" = 401 ] || { echo "admin session list without token returned $code, expected 401"; return 1; }
+  echo '  admin session list rejects requests without a token'
+}
+
+check_sse_progress() {
+  local exam=$1 jar=$2 label=$3 out="$tmp/sse-$3.txt" ttfb
+  ttfb=$(curl -sS -N --max-time 8 -b "$jar" -o "$out" -w '%{time_starttransfer}' \
+    "$BASE_URL/facilitator/api/v1/exams/$exam/events" || true)
+  grep -q '^data: ' "$out" || { echo "$label SSE produced no data frames"; return 1; }
+  # The first frame is sent immediately. A buffered response would only
+  # arrive when the connection closes, so bound time-to-first-byte.
+  awk -v t="$ttfb" 'BEGIN { exit !(t > 0 && t <= 5) }' || {
+    echo "$label SSE first byte after ${ttfb:-unknown}s (buffered or stalled)"
+    return 1
+  }
+  python3 - "$out" <<'PY'
+import json, sys
+frames = [line[len('data: '):] for line in open(sys.argv[1]) if line.startswith('data: ')]
+assert frames, 'no SSE data frames'
+for frame in frames:
+    payload = json.loads(frame)
+    assert payload.get('id'), payload
+    assert payload.get('status'), payload
+    assert payload.get('phase') in ('containers', 'cluster', 'ready'), payload
+print(f'  {len(frames)} SSE frame(s): {", ".join(json.loads(f)["status"] for f in frames)}')
+PY
+}
+
+check_sse_closes_on_ready() {
+  local exam=$1 jar=$2 label=$3 out="$tmp/sse-close-$3.txt" start rc
+  start=$(date +%s)
+  timeout 10 curl -sS -N -b "$jar" \
+    "$BASE_URL/facilitator/api/v1/exams/$exam/events" > "$out" && rc=0 || rc=$?
+  [ "$rc" -eq 0 ] || { echo "$label SSE did not close after READY (curl $rc)"; return 1; }
+  [ "$(( $(date +%s) - start ))" -le 5 ] || { echo "$label SSE close was too slow"; return 1; }
+  grep -q '"status":"READY"' "$out" || { echo "$label SSE did not report READY"; return 1; }
+  echo "  $label SSE closed after READY"
 }
 
 check_assets_and_questions() {
@@ -379,6 +454,9 @@ fi
 echo '== health =='
 curl -fsS "$BASE_URL/health"; echo
 
+echo '== assessment routes =='
+check_assessment_routes
+
 echo '== admin session list (before) =='
 curl -fsS -H "X-Admin-Token: $ADMIN_TOKEN" "$BASE_URL/facilitator/api/v1/sessions" | tee "$tmp/sessions-before.json"; echo
 python3 - "$tmp/sessions-before.json" <<'PY'
@@ -396,6 +474,8 @@ if [ "$E2E_FAULT_AFTER_CREATE" = 1 ]; then
   echo 'FAULT INJECTION: exiting after create; cleanup must still remove both sessions'
   exit 1
 fi
+
+check_sse_progress "$exam1" "$jar1" cka-001
 
 wait_ready "$exam1" "$jar1" cka-001
 wait_ready "$exam2" "$jar2" ckad-003
@@ -487,6 +567,7 @@ echo '== MCQ lab (skipClusterSetup) =='
 jar3="$tmp/jar3"
 create_lab kcna-001 "$jar3"; exam3=$CREATED_EXAM
 wait_ready "$exam3" "$jar3" kcna-001
+check_sse_closes_on_ready "$exam3" "$jar3" kcna-001
 check_assets_and_questions "$exam3" "$jar3" kcna-001
 
 # The session registry must not be stuck in CREATED when no cluster is needed.

@@ -323,7 +323,7 @@
       "id": "11",
       "namespace": "default",
       "machineHostname": "cka9999",
-      "question": "Node `k3d-cluster-agent-1` is reserved for production workloads:\n\n1. Taint the node with `env_type=production:NoSchedule`.\n2. Create a pod named `dev-redis` using image `redis:alpine` - it must **not** be scheduled on `k3d-cluster-agent-1`.\n3. Create a pod named `prod-redis` using image `redis:alpine` **with** a toleration for that taint **and** a nodeSelector pinning it to `k3d-cluster-agent-1`.",
+      "question": "The worker node whose name ends in `-agent-1` is reserved for production workloads:\n\n1. Taint the node with `env_type=production:NoSchedule`.\n2. Create a pod named `dev-redis` using image `redis:alpine` - it must **not** be scheduled on that node.\n3. Create a pod named `prod-redis` using image `redis:alpine` **with** a toleration for that taint **and** a nodeSelector pinning it to that node.",
       "concepts": [
         "taints",
         "tolerations",
@@ -333,21 +333,21 @@
       "verification": [
         {
           "id": "1",
-          "description": "Node k3d-cluster-agent-1 has taint env_type=production:NoSchedule",
+          "description": "Worker node whose name ends in -agent-1 has taint env_type=production:NoSchedule",
           "verificationScriptFile": "q11_s1_validate_taint.sh",
           "expectedOutput": "0",
           "weightage": 3
         },
         {
           "id": "2",
-          "description": "Pod dev-redis exists and is NOT scheduled on k3d-cluster-agent-1",
+          "description": "Pod dev-redis exists and is NOT scheduled on the worker node whose name ends in -agent-1",
           "verificationScriptFile": "q11_s2_validate_dev.sh",
           "expectedOutput": "0",
           "weightage": 4
         },
         {
           "id": "3",
-          "description": "Pod prod-redis has the toleration and runs on k3d-cluster-agent-1",
+          "description": "Pod prod-redis has the toleration and runs on the worker node whose name ends in -agent-1",
           "verificationScriptFile": "q11_s3_validate_prod.sh",
           "expectedOutput": "0",
           "weightage": 5

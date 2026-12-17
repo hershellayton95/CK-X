@@ -4,11 +4,18 @@ This guide provides instructions for deploying the CK-X Simulator on different o
 
 ## Prerequisites
 
-- Docker Desktop (Windows/Mac) or Docker Engine (Linux)
-- 4GB RAM minimum (8GB recommended)
+- Docker Desktop (Windows/Mac) or Docker Engine with the Compose v2 plugin
+- 4GB RAM minimum for a single lab; 12GB+ free for two concurrent multisession
+  labs
 - 10GB free disk space
 - Internet connection
 - Port 30080 available
+- For multisession: the kernel modules nested k3s needs (`vxlan`,
+  `br_netfilter`, `xt_comment`, `xt_multiport`, `xt_addrtype`)
+
+Run `bash scripts/preflight.sh` first. It fails on missing Docker access,
+socket permissions, weak production secrets, or missing kernel modules, and
+warns about a busy port or low CPU/RAM.
 
 ## Quick Install
 
@@ -36,7 +43,7 @@ irm https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.ps1 
 
 ## Manual Installation
 
-# By cloning the repository
+### By cloning the repository
 
 1. Clone the repository:
    ```bash
@@ -44,10 +51,23 @@ irm https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.ps1 
    cd CK-X
    ```
 
-2. Build and start the services using Docker Compose:
+2. Run the host checks:
    ```bash
-   docker compose up -d
+   bash scripts/preflight.sh
    ```
+
+3. Build and start with the deployment helper (waits for health checks and
+   prints the URL):
+   ```bash
+   ./compose-deploy.sh
+   ```
+
+   If you already ran preflight and do not want it run again:
+   ```bash
+   ./compose-deploy.sh --skip-preflight
+   ```
+
+   The manual equivalent is `docker compose up -d --build --wait`.
 
 ### Via Script 
 
@@ -75,6 +95,20 @@ After successful installation, you can access CK-X Simulator at:
 http://localhost:30080
 ```
 
+Health checks:
+
+- `http://localhost:30080/health` — full readiness; returns 200 only when Redis
+  and Docker both respond, 503 otherwise.
+- `http://localhost:30080/nginx-health` — static nginx liveness, independent of
+  the facilitator.
+
+In multisession mode, the admin listing requires the admin token:
+
+```bash
+curl -H "X-Admin-Token: $ADMIN_TOKEN" \
+  http://localhost:30080/facilitator/api/v1/sessions
+```
+
 ## Managing CK-X Simulator
 
 ### Start Services
@@ -85,6 +119,15 @@ docker compose up -d
 ### Stop Services
 ```bash
 docker compose down
+```
+
+With multisession enabled, Redis writes AOF data to the `redis-data` volume, so
+`down` keeps exam and session state. With multisession disabled, Redis does not
+persist: single-environment labs live in the `k8s-api-server` container, so a
+stack recreate resets them. To discard every exam/session record in either mode:
+
+```bash
+docker compose down -v --remove-orphans
 ```
 
 ### View Logs
@@ -114,10 +157,20 @@ docker compose up -d
 
 3. **Permission Issues**
    - Windows: Run PowerShell as Administrator
-   - Linux: Add user to docker group or use sudo
+   - Linux: Add user to docker group or use sudo; `bash scripts/preflight.sh`
+     reports whether the Docker socket is reachable
 
-4. **Services Not Starting**
+4. **Preflight Failures**
+   - Missing kernel modules: boot into the installed kernel or install the
+     matching `linux-modules-extra` package; nested k3s cannot start without
+     them.
+   - Weak secrets: set `SESSION_SECRET` (>= 32 chars) and `INTERNAL_TOKEN`
+     (>= 16 chars) in `.env` when `MULTISESSION_ENABLED=true`.
+
+5. **Services Not Starting**
    - Check logs: `docker compose logs -f`
+   - Check the socket-proxy boundary: `docker compose logs docker-socket-proxy`
+     and `docker compose logs facilitator`
    - Ensure sufficient system resources
 
 ### Getting Help
@@ -132,8 +185,8 @@ If you encounter issues:
 To completely remove CK-X Simulator:
 
 ```bash
-# Stop and remove containers
-docker compose down
+# Stop and remove containers, networks, and all state
+docker compose down -v --remove-orphans
 
 # Remove downloaded files
 cd ..

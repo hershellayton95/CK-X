@@ -5,7 +5,13 @@
 > - Questions 3, 4, 6, 7, 8, 9, 10 adapted from the [KodeKloud CKA course notes](https://github.com/kodekloudhub/certified-kubernetes-administrator-course) (credited to KodeKloud): DaemonSets and Init Containers practice tests, the Image Security practice test, Lightning Lab 1 (Q2, Q5, Q7) and an Ultimate Mocks troubleshooting task.
 > - Question 5 adapted from **Mock Exam 01** of the MIT-licensed [theplatformlab/CKA-Certified-Kubernetes-Administrator](https://github.com/theplatformlab/CKA-Certified-Kubernetes-Administrator) (credited to theplatformlab).
 >
-> Adapted to this simulator's kubectl-only k3d environment: output files live under `/tmp/exam/`, node names follow the `k3d-cluster-*` convention, Question 2's app is nginx (which answers on `/`) instead of the talk's custom app that serves `/healthz`, and Question 9's NetworkPolicy deny-direction is validated at spec level because the lab cluster's CNI does not enforce NetworkPolicy (the allow-direction is checked live).
+> Adapted to this simulator's kubectl-only k3d environment: output files live under `/tmp/exam/`, node names include the cluster name (`k3d-cluster-*` in single-environment mode), Question 2's app is nginx (which answers on `/`) instead of the talk's custom app that serves `/healthz`, and Question 9's NetworkPolicy deny-direction is validated at spec level because the lab cluster's CNI does not enforce NetworkPolicy (the allow-direction is checked live).
+
+> **Worker node names.** Node names include the cluster name:
+> `k3d-cluster-agent-N` in single-environment mode, `k3d-ckx-<id>-agent-N` in
+> a multisession lab. Solutions below write `<worker-0>` and `<worker-1>` for
+> the worker whose name ends in `-agent-0` and `-agent-1`; check
+> `kubectl get nodes` and substitute the real node name.
 
 ## Question 1: Service selector mismatch (fix the Service, not the Deployment)
 
@@ -89,7 +95,7 @@ spec:
 EOF
 
 kubectl -n logging rollout status ds/log-shipper --timeout=120s
-kubectl -n logging get pods -o wide    # one pod per node, including k3d-cluster-server-0
+kubectl -n logging get pods -o wide    # one pod per node, including the control-plane server node
 ```
 
 The selector must match the template labels (`app=log-shipper`), and the DaemonSet controller places exactly one pod on every node - the cluster's control-plane node has no taint, so a pod runs there too.
@@ -135,15 +141,15 @@ spec:
 EOF
 
 # prepare the node
-kubectl cordon k3d-cluster-agent-1
-kubectl drain k3d-cluster-agent-1 --ignore-daemonsets
+kubectl cordon <worker-1>
+kubectl drain <worker-1> --ignore-daemonsets
 # (add --delete-emptydir-data if a pod with emptyDir data blocks the drain)
 
 # the marker job's pod is gone and is never recreated (backoffLimit: 0)
 kubectl -n maintenance get pods -l job-name=maintenance-marker
 
 # hand the node back
-kubectl uncordon k3d-cluster-agent-1
+kubectl uncordon <worker-1>
 
 kubectl -n maintenance rollout status deploy/critical-db --timeout=120s
 ```
@@ -165,7 +171,7 @@ metadata:
     run: secret-1401
 spec:
   nodeSelector:
-    kubernetes.io/hostname: k3d-cluster-agent-0
+    kubernetes.io/hostname: <worker-0>
   volumes:
     - name: secret-volume
       secret:
@@ -301,7 +307,7 @@ metadata:
     app: init-demo
 spec:
   nodeSelector:
-    kubernetes.io/hostname: k3d-cluster-agent-0
+    kubernetes.io/hostname: <worker-0>
   initContainers:
     - name: init-setup
       image: busybox:1.36
@@ -318,4 +324,4 @@ kubectl -n init-ex get pod init-demo -o jsonpath='{.status.initContainerStatuses
 # Completed
 ```
 
-The kubelet runs `init-setup` to completion first (`Completed`, exit code 0) and only then starts `app`. The `nodeSelector` keeps the pod on `k3d-cluster-agent-0`, safe from Question 5's drain.
+The kubelet runs `init-setup` to completion first (`Completed`, exit code 0) and only then starts `app`. The `nodeSelector` keeps the pod on `<worker-0>`, safe from Question 5's drain.

@@ -1,6 +1,10 @@
 #!/bin/bash
 
 # answers.md convetred to answers.sh for quick testing 
+# Worker node names include the cluster name (k3d-cluster-agent-N in
+# single-environment mode, k3d-ckx-<id>-agent-N in multisession).
+WORKER0=$(kubectl get nodes -o name 2>/dev/null | grep -- '-agent-0$' | cut -d/ -f2)
+WORKER1=$(kubectl get nodes -o name 2>/dev/null | grep -- '-agent-1$' | cut -d/ -f2)
 echo "Implementing Question 1: Dynamic PVC and Pod"
 cat <<'EOF' | kubectl apply -f -
 apiVersion: v1
@@ -50,7 +54,7 @@ kubectl patch storageclass default-test -p '{"metadata": {"annotations": {"stora
 kubectl patch storageclass local-path -p '{"metadata": {"annotations": {"storageclass.kubernetes.io/is-default-class": "false"}}}'
 
 echo "Implementing Question 3: Manual Storage Configuration"
-cat <<'EOF' | kubectl apply -f -
+cat <<EOF | kubectl apply -f -
 apiVersion: v1
 kind: PersistentVolume
 metadata:
@@ -69,7 +73,7 @@ spec:
         - key: kubernetes.io/hostname
           operator: In
           values:
-          - k3d-cluster-agent-0
+          - $WORKER0
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -147,7 +151,7 @@ spec:
 EOF
 
 echo "Implementing Question 5: Node Affinity Configuration"
-kubectl label node k3d-cluster-agent-1 disk=ssd
+kubectl label node "$WORKER1" disk=ssd
 
 cat <<'EOF' | kubectl apply -f -
 apiVersion: apps/v1
@@ -210,7 +214,7 @@ spec:
 EOF
 
 echo "Implementing Question 7: Node Taints and Tolerations"
-kubectl taint node k3d-cluster-agent-1 special-workload=true:NoSchedule
+kubectl taint node "$WORKER1" special-workload=true:NoSchedule
 
 cat <<'EOF' | kubectl apply -f -
 apiVersion: apps/v1

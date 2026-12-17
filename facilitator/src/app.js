@@ -48,6 +48,9 @@ app.use(morgan('combined', {
 app.use('/api/v1', sshRoutes);
 app.use('/api/v1/sessions', sessionRoutes);
 app.use('/api/v1/exams', examRoutes);
+app.use('/api/v1/assessments', assessmentRoutes);
+// Kept as a permanent alias: existing browser builds and bookmarked API
+// clients call the historical misspelling.
 app.use('/api/v1/assements', assessmentRoutes);
 app.use('/api/v1/health', healthRoutes);
 app.use('/api/v1/remote-desktop', remoteDesktopRoutes);

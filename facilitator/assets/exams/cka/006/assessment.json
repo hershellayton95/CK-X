@@ -204,7 +204,7 @@
       "id": "6",
       "namespace": "drain-ex08",
       "machineHostname": "cka9999",
-      "question": "Node `k3d-cluster-agent-1` needs maintenance.\n\n1. Cordon the node so it is marked `SchedulingDisabled`.\n2. Drain it. The drain must succeed despite DaemonSet-managed pods and pods that hold data on the node's filesystem - use the appropriate `kubectl drain` flags.\n3. Confirm the pods of the Job `drain-marker` in namespace `drain-ex08` (created by the lab setup on that node) have been evicted - no `drain-marker` pods should remain.\n4. Uncordon the node.\n5. Scale the Deployment `drain-demo` in namespace `drain-ex08` from 2 to 4 replicas and confirm the new Pods also land on the now-schedulable `k3d-cluster-agent-1`.",
+      "question": "The worker node whose name ends in `-agent-1` needs maintenance.\n\n1. Cordon the node so it is marked `SchedulingDisabled`.\n2. Drain it. The drain must succeed despite DaemonSet-managed pods and pods that hold data on the node's filesystem - use the appropriate `kubectl drain` flags.\n3. Confirm the pods of the Job `drain-marker` in namespace `drain-ex08` (created by the lab setup on that node) have been evicted - no `drain-marker` pods should remain.\n4. Uncordon the node.\n5. Scale the Deployment `drain-demo` in namespace `drain-ex08` from 2 to 4 replicas and confirm the new Pods also land on that now-schedulable node.",
       "concepts": [
         "node drain",
         "cordon",
@@ -216,7 +216,7 @@
       "verification": [
         {
           "id": "1",
-          "description": "Node k3d-cluster-agent-1 is schedulable (not cordoned)",
+          "description": "Worker node whose name ends in -agent-1 is schedulable (not cordoned)",
           "verificationScriptFile": "q6_s1_validate_uncordon.sh",
           "expectedOutput": "0",
           "weightage": 3
@@ -237,7 +237,7 @@
         },
         {
           "id": "4",
-          "description": "At least one drain-demo pod runs on k3d-cluster-agent-1",
+          "description": "At least one drain-demo pod runs on the worker node whose name ends in -agent-1",
           "verificationScriptFile": "q6_s4_validate_placement.sh",
           "expectedOutput": "0",
           "weightage": 2
