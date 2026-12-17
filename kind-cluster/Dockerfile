@@ -27,7 +27,7 @@ RUN apk add --no-cache openssh-server bash openssh-server-pam
 # Cache the images k3d pulls on every cluster creation (k3s, k3d tools and the
 # k3d load balancer). They are loaded by entrypoint.sh, so starting a session
 # needs no registry access and skips a 30-60s network round-trip.
-ARG K3D_VERSION=5.8.3
+ARG K3D_VERSION=5.9.0
 ARG K3S_VERSION=v1.31.5-k3s1
 ENV K3D_VERSION=${K3D_VERSION} K3S_VERSION=${K3S_VERSION}
 

@@ -65,7 +65,7 @@ if command -v k3d > /dev/null 2>&1; then
     echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] k3d $(k3d version | head -1) already installed"
 else
     echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] Installing k3d"
-    TAG="v${K3D_VERSION:-5.8.3}" bash /usr/local/bin/k3d-install.sh
+    TAG="v${K3D_VERSION:-5.9.0}" bash /usr/local/bin/k3d-install.sh
 fi
 
 # Mark the container ready once sshd accepts connections, instead of always

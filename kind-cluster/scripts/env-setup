@@ -20,7 +20,7 @@ if ! command -v k3d &> /dev/null; then
         echo "$(date '+%Y-%m-%d %H:%M:%S') | Installation attempt $INSTALL_ATTEMPTS"
         
         # Use the same installation method as in entrypoint.sh
-        TAG="v${K3D_VERSION:-5.8.3}" bash /usr/local/bin/k3d-install.sh
+        TAG="v${K3D_VERSION:-5.9.0}" bash /usr/local/bin/k3d-install.sh
         
         # Check if installation was successful
         if command -v k3d &> /dev/null; then
@@ -65,6 +65,12 @@ apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
   name: $CLUSTER_NAME
+# Pin the k3s image explicitly instead of relying on the k3d built-in default:
+# k3d 5.9.0 defaults to a newer k3s than the version baked into this image
+# (/opt/ckx-images), and an unpinned create would try to pull it from the
+# registry. Keeping K3S_VERSION also matches the version the lab answers and
+# the jumphost tooling expect.
+image: rancher/k3s:$K3S_VERSION
 servers: 1
 agents: $NUM_WORKERS
 kubeAPI:

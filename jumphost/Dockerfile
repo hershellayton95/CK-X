@@ -43,11 +43,15 @@ RUN curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/s
     && ./get_helm.sh \
     && rm get_helm.sh
 
-# Install kubeadm (Q14 certificate exercise). Version matches the k3s release
-# used by the k3d cluster (k3d v5.8.3 -> k3s v1.31.5).
+# Install kubeadm (Q14 certificate exercise). kubeadm only runs `kubeadm certs`
+# commands against the static PKI directory built by the exercise setup; it
+# never manages the k3s cluster, so its version does not need to match the
+# k3s release. Pinned to the current stable release (same one kubectl tracks):
+# v1.31.5 was built with Go 1.22 / grpc 1.65 and carries fixable CRITICAL
+# CVEs (CVE-2026-33186, CVE-2025-68121) with no 1.31.x backport.
 RUN ARCH="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     curl -fsSLo /usr/local/bin/kubeadm \
-      "https://dl.k8s.io/release/v1.31.5/bin/linux/${ARCH}/kubeadm" \
+      "https://dl.k8s.io/release/v1.38.0/bin/linux/${ARCH}/kubeadm" \
     && chmod +x /usr/local/bin/kubeadm
 
 #override docker daemon to use cfg2group
