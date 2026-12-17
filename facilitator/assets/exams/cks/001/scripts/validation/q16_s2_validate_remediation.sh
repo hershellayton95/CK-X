@@ -2,7 +2,7 @@
 # Validate that CIS Benchmark remediation has been applied
 
 # List of critical CIS checks that must be fixed
-CRITICAL_CHECKS=("1.1.1" "1.1.9" "1.1.13" "1.2.5" "1.2.13" "1.3.2" "1.4.2")
+CRITICAL_CHECKS=("1.1.2" "1.1.9" "1.1.23" "1.2.5" "1.2.13" "1.3.2" "1.4.2")
 RESULTS_FILE="/tmp/kube-bench-results.txt"
 REMEDIATION_DOC="/tmp/remediation-applied.txt"
 

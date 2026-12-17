@@ -59,6 +59,28 @@ if [ ! -d /sys/module/vxlan ]; then
     fi
 fi
 
+# Resolve the k3s tag to pin in the config below. The jumphost invokes this
+# script over SSH, which does not inherit the container environment, so the
+# Dockerfile ENV K3S_VERSION is usually empty in this session. An empty tag
+# would make the config line `image: rancher/k3s:` and k3d fails the whole
+# exam with an opaque YAML parse error. Fall back to the tag of the k3s image
+# baked into this image and loaded by entrypoint.sh, and fail fast with a
+# clear message if even that is missing.
+if [ -z "$K3S_VERSION" ]; then
+    K3S_VERSION=$(docker images --format '{{.Tag}}' rancher/k3s 2>/dev/null | sort -V | tail -n 1)
+fi
+if [ -z "$K3S_VERSION" ]; then
+    baked=$(ls /opt/ckx-images/rancher_k3s_*.tar 2>/dev/null | head -n 1)
+    if [ -n "$baked" ]; then
+        K3S_VERSION=${baked##*rancher_k3s_}
+        K3S_VERSION=${K3S_VERSION%.tar}
+    fi
+fi
+if [ -z "$K3S_VERSION" ]; then
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | ERROR: K3S_VERSION is unset and no rancher/k3s image is loaded; cannot pin the k3s image for cluster creation"
+    exit 1
+fi
+
 # Generate K3d config
 cat <<EOF > /tmp/k3d-config.yaml
 apiVersion: k3d.io/v1alpha5

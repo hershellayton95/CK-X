@@ -184,7 +184,7 @@ main() {
     
     # Download docker-compose.yml
     echo -e "${YELLOW}Downloading Docker Compose file...${NC}"
-    curl -fsSL https://raw.githubusercontent.com/sailor-sh/CK-X/master/docker-compose.yaml -o docker-compose.yml
+    curl -fsSL https://raw.githubusercontent.com/hershellayton95/CK-X/master/docker-compose.yaml -o docker-compose.yml
     
     if [ ! -f docker-compose.yml ]; then
         echo -e "${RED}✗ Failed to download docker-compose.yml${NC}"
