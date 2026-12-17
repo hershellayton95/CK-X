@@ -21,7 +21,6 @@ function checkRedis(timeoutMs = REDIS_TIMEOUT_MS) {
       logger.debug('Redis health check timed out');
       finish('down');
     }, timeoutMs);
-    if (typeof timer.unref === 'function') timer.unref();
 
     try {
       redisClient.ping()
