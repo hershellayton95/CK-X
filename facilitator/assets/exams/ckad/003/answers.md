@@ -1,6 +1,6 @@
 # CKAD Lightning Labs - Answers & Explanations
 
-> Questions adapted from **Lightning Lab 1** and **Lightning Lab 2** of the free [KodeKloud CKAD course notes](https://github.com/kodekloudhub/certified-kubernetes-application-developer-course) (credited to KodeKloud), adapted to this simulator's k3d environment: output files live under `/tmp/exam/` and node names follow the `k3d-cluster-*` convention.
+> Questions adapted from **Lightning Lab 1** and **Lightning Lab 2** of the free [KodeKloud CKAD course notes](https://github.com/kodekloudhub/certified-kubernetes-application-developer-course) (credited to KodeKloud), adapted to this simulator's k3d environment: output files live under `/tmp/exam/` and node names include the cluster name (`k3d-cluster-*` in single-environment mode, `k3d-ckx-<id>-*` in a multisession lab). Check `kubectl get nodes` before substituting node names.
 
 ## Question 1: PV, PVC and pod logger
 
@@ -261,7 +261,8 @@ EOF
 ### Solution
 
 ```bash
-kubectl apply -f - <<'EOF'
+CP=$(kubectl get nodes -o name | sed 's|node/||' | grep -- '-server-0$')
+kubectl apply -f - <<EOF
 apiVersion: v1
 kind: Pod
 metadata:
@@ -269,7 +270,7 @@ metadata:
   namespace: dev2406
 spec:
   nodeSelector:
-    kubernetes.io/hostname: k3d-cluster-server-0
+    kubernetes.io/hostname: $CP
   volumes:
   - name: secret-volume
     secret:
@@ -287,7 +288,7 @@ EOF
 
 ### Explanation
 
-Three easy-to-miss details: the **container** must be named `secret` (not the pod), `readOnly: true` goes on the **volumeMount**, and in this k3d cluster the control-plane node is `k3d-cluster-server-0` (the KodeKloud lab says `controlplane`). Verification checks both the `nodeSelector` and that the pod actually landed on that node.
+Three easy-to-miss details: the **container** must be named `secret` (not the pod), `readOnly: true` goes on the **volumeMount**, and in this cluster the control-plane node is the node whose name ends in `-server-0` (`k3d-cluster-server-0` in single-environment mode, `k3d-ckx-<id>-server-0` in a multisession lab; the KodeKloud lab says `controlplane`). Verification checks both the `nodeSelector` and that the pod actually landed on that node.
 
 ## Question 9: Ingress ingress-vh-routing
 

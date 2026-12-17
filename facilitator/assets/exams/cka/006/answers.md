@@ -2,6 +2,12 @@
 
 > Questions adapted from the free, MIT-licensed [theplatformlab/CKA-Certified-Kubernetes-Administrator](https://github.com/theplatformlab/CKA-Certified-Kubernetes-Administrator) exercises and Mock Exam 01 (credited to theplatformlab), adapted to this simulator's kubectl-only k3d environment: node-level exercises (kubelet, kubeadm, etcd, audit logs, static-pod files) are excluded because there is no SSH to nodes, the Ingress question is validated at spec level since no ingress controller runs in this cluster, the resource-tuning task uses an explicit ResourceQuota as the constraint (k3d node capacity is not artificially capped), and the WaitForFirstConsumer task uses the dynamic `rancher.io/local-path` provisioner instead of a static local PV (whose directory cannot be created without node access).
 
+> **Worker node names.** Node names include the cluster name:
+> `k3d-cluster-agent-N` in single-environment mode, `k3d-ckx-<id>-agent-N` in
+> a multisession lab. Solutions below write `<worker-0>` and `<worker-1>` for
+> the worker whose name ends in `-agent-0` and `-agent-1`; check
+> `kubectl get nodes` and substitute the real node name.
+
 ## Question 1: RBAC with subresources
 
 ### Solution
@@ -275,14 +281,14 @@ are not reachable from the jumphost.)
 ### Solution
 
 ```bash
-kubectl cordon k3d-cluster-agent-1
+kubectl cordon <worker-1>
 kubectl get nodes                              # agent-1 shows SchedulingDisabled
 
-kubectl drain k3d-cluster-agent-1 --ignore-daemonsets --delete-emptydir-data
+kubectl drain <worker-1> --ignore-daemonsets --delete-emptydir-data
 
 kubectl get pod drain-marker -n drain-ex08     # Error from server (NotFound) - evicted
 
-kubectl uncordon k3d-cluster-agent-1
+kubectl uncordon <worker-1>
 
 kubectl scale deploy/drain-demo -n drain-ex08 --replicas=4
 kubectl rollout status deploy/drain-demo -n drain-ex08
@@ -297,7 +303,7 @@ data would otherwise block eviction - the lab's `drain-marker` pod has one on pu
 naive drain fails). Drain **evicts** (uses the eviction API, deletes) every other pod;
 workload controllers immediately recreate their pods on the remaining schedulable nodes, which
 is why the deployment survives. While the node is cordoned its `spec.unschedulable` is `true`,
-so the new replicas only come back to `k3d-cluster-agent-1` after `kubectl uncordon`.
+so the new replicas only come back to `<worker-1>` after `kubectl uncordon`.
 `kubectl uncordon` is just `kubectl cordon --node-selector=...`-style editing of the same
 field - the scheduler uses it, taints are a separate mechanism.
 

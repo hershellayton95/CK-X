@@ -1,6 +1,12 @@
 # CKA Mock Exams 2 & 3 - Answers & Explanations
 
-> Questions adapted from **Mock Exam 2** and **Mock Exam 3** of the free [KodeKloud CKA course notes](https://github.com/kodekloudhub/certified-kubernetes-administrator-course) (credited to KodeKloud), adapted to this simulator's k3d environment: output files live under `/tmp/exam/`, node names follow the `k3d-cluster-*` convention, and the etcd backup / node SSH tasks are replaced with equivalents that work here.
+> Questions adapted from **Mock Exam 2** and **Mock Exam 3** of the free [KodeKloud CKA course notes](https://github.com/kodekloudhub/certified-kubernetes-administrator-course) (credited to KodeKloud), adapted to this simulator's k3d environment: output files live under `/tmp/exam/`, node names include the cluster name (`k3d-cluster-*` in single-environment mode), and the etcd backup / node SSH tasks are replaced with equivalents that work here.
+
+> **Worker node names.** Node names include the cluster name:
+> `k3d-cluster-agent-N` in single-environment mode, `k3d-ckx-<id>-agent-N` in
+> a multisession lab. Solutions below write `<worker-0>` and `<worker-1>` for
+> the worker whose name ends in `-agent-0` and `-agent-1`; check
+> `kubectl get nodes` and substitute the real node name.
 
 ## Question 1: Pod redis-storage with an emptyDir volume
 
@@ -276,7 +282,7 @@ kubectl apply -f ingress-to-nptest.yaml
 ### Solution
 
 ```bash
-kubectl taint node k3d-cluster-agent-1 env_type=production:NoSchedule
+kubectl taint node <worker-1> env_type=production:NoSchedule
 ```
 
 ```yaml
@@ -287,7 +293,7 @@ metadata:
   namespace: default
 spec:
   nodeSelector:
-    kubernetes.io/hostname: k3d-cluster-agent-1
+    kubernetes.io/hostname: <worker-1>
   tolerations:
   - key: env_type
     operator: Equal
@@ -305,7 +311,7 @@ kubectl apply -f prod-redis.yaml
 
 ### Explanation
 
-The taint repels pods that don't tolerate it, so `dev-redis` must land on a different node. A **toleration alone doesn't attract** a pod to the tainted node - it only permits it - which is why the task also asks for a `nodeSelector` pinning `prod-redis` to `k3d-cluster-agent-1`. Verify with `kubectl get pods -o wide`.
+The taint repels pods that don't tolerate it, so `dev-redis` must land on a different node. A **toleration alone doesn't attract** a pod to the tainted node - it only permits it - which is why the task also asks for a `nodeSelector` pinning `prod-redis` to `<worker-1>`. Verify with `kubectl get pods -o wide`.
 
 ## Question 12: Fix super.kubeconfig
 

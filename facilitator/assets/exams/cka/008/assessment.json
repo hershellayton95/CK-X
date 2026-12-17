@@ -242,7 +242,7 @@
       "id": "8",
       "namespace": "default",
       "machineHostname": "k8s-api-server",
-      "question": "Your coworker noticed that the worker node `k3d-cka-node1-0` is running an older Kubernetes version than the control plane, and it is not Ready.\n\n1. Find the Kubernetes version of the control-plane node `k3d-cluster-server-0`.\n2. Recreate the worker node so it runs exactly the same Kubernetes version and is `Ready` in the cluster, keeping the node name `k3d-cka-node1-0`.\n\nWork from `k8s-api-server`, where `k3d` is installed. `k3d` cannot upgrade a node in place, so delete the old node and create it again using the same k3s image as the control-plane node. Use `kubectl` from `cka9999` to verify the result.",
+      "question": "Your coworker noticed that the worker node `k3d-cka-node1-0` is running an older Kubernetes version than the control plane, and it is not Ready.\n\n1. Find the Kubernetes version of the control-plane node (whose name ends in `-server-0`).\n2. Recreate the worker node so it runs exactly the same Kubernetes version and is `Ready` in the cluster, keeping the node name `k3d-cka-node1-0`.\n\nWork from `k8s-api-server`, where `k3d` is installed. `k3d` cannot upgrade a node in place, so delete the old node and create it again using the same k3s image as the control-plane node. Use `kubectl` from `cka9999` to verify the result.",
       "concepts": [
         "k3d",
         "cluster join",
@@ -259,7 +259,7 @@
         },
         {
           "id": "2",
-          "description": "Node k3d-cka-node1-0 runs the same kubelet version as k3d-cluster-server-0",
+          "description": "Node k3d-cka-node1-0 runs the same kubelet version as the control-plane node",
           "verificationScriptFile": "q8_s2_validate_version.sh",
           "expectedOutput": "0",
           "weightage": 2

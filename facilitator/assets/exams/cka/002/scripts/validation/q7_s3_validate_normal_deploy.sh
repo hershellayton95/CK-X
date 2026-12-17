@@ -1,6 +1,10 @@
 #!/bin/bash
 set -e
 
+# Node names include the cluster name; resolve the worker instead of hardcoding it.
+. "$(dirname "$0")/../lib/nodes.sh"
+WORKER1=$(worker_node 1)
+
 # Check if deployment exists
 kubectl get deployment normal-deploy -n scheduling || {
     echo "Deployment normal-deploy not found in namespace scheduling"
@@ -39,8 +43,8 @@ fi
 PODS=$(kubectl get pods -n scheduling -l app=normal-deploy -o jsonpath='{.items[*].metadata.name}')
 for POD in $PODS; do
     NODE=$(kubectl get pod $POD -n scheduling -o jsonpath='{.spec.nodeName}')
-    if [[ "$NODE" == "k3d-cluster-agent-1" ]]; then
-        echo "Pod $POD is scheduled on tainted node k3d-cluster-agent-1"
+    if [[ "$NODE" == "$WORKER1" ]]; then
+        echo "Pod $POD is scheduled on tainted node $WORKER1"
         exit 1
     fi
 done

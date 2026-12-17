@@ -45,7 +45,14 @@ browser :30080
   keep the single-environment `ssh candidate@<category>9999` flow (the jumphost
   hostname follows the lab category, e.g. `cka9999`). The k3d cluster is
   `ckx-<first 12 hex of the session id>`; its kubeconfig context is
-  `k3d-ckx-<first 12 hex of the session id>`.
+  `k3d-ckx-<first 12 hex of the session id>`. Its nodes are named
+  `k3d-ckx-<first 12 hex of the session id>-server-0` and
+  `k3d-ckx-<first 12 hex of the session id>-agent-N`. Lab scripts must not
+  hardcode cluster or node names: discover the control-plane node by its
+  `-server-0` suffix and workers by the `-agent-N` suffix (see
+  `docs/how-to-add-new-labs.md`). A fixed name is allowed only for an
+  auxiliary node the lab itself creates and controls, such as `cka-008` Q8's
+  `k3d-cka-node1-0`.
 - **Identity**: `POST /api/v1/exams` creates a Redis session record and sets an
   HMAC-signed, HttpOnly `ckx_session` cookie. Every `/exams/:examId/*` route
   requires both a live session and ownership of that exam.

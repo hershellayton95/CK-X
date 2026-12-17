@@ -268,7 +268,7 @@
       "id": "8",
       "namespace": "dev2406",
       "machineHostname": "ckad9999",
-      "question": "Create a pod called `my-busybox` in the `dev2406` namespace (create the namespace if it does not exist) using the `busybox` image.\n\n- The container must be called `secret` and run `sleep 3600`\n- Mount a **read-only** secret volume called `secret-volume` at `/etc/secret-volume` from the Secret `dotfile-secret` (already created in the namespace)\n- The pod must be scheduled on the control-plane node `k3d-cluster-server-0` and no other node",
+      "question": "Create a pod called `my-busybox` in the `dev2406` namespace (create the namespace if it does not exist) using the `busybox` image.\n\n- The container must be called `secret` and run `sleep 3600`\n- Mount a **read-only** secret volume called `secret-volume` at `/etc/secret-volume` from the Secret `dotfile-secret` (already created in the namespace)\n- The pod must be scheduled on the control-plane node (whose name ends in `-server-0`) and no other node",
       "concepts": [
         "secrets",
         "volumes",
@@ -292,7 +292,7 @@
         },
         {
           "id": "3",
-          "description": "Pod is scheduled on node k3d-cluster-server-0 (nodeSelector and actual placement)",
+          "description": "Pod is scheduled on the control-plane node (nodeSelector and actual placement)",
           "verificationScriptFile": "q8_s3_validate_node.sh",
           "expectedOutput": "0",
           "weightage": 3

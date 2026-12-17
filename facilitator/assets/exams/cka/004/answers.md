@@ -1,6 +1,6 @@
 # CKA Mock Exam 1 - Answers & Explanations
 
-> Questions adapted from **Mock Exam 1** of the free [KodeKloud CKA course notes](https://github.com/kodekloudhub/certified-kubernetes-administrator-course) (credited to KodeKloud), adapted to this simulator's k3d environment: output files live under `/tmp/exam/` and node names follow the `k3d-cluster-*` convention.
+> Questions adapted from **Mock Exam 1** of the free [KodeKloud CKA course notes](https://github.com/kodekloudhub/certified-kubernetes-administrator-course) (credited to KodeKloud), adapted to this simulator's k3d environment: output files live under `/tmp/exam/` and node names include the cluster name (`k3d-cluster-*` in single-environment mode, `k3d-ckx-<id>-*` in a multisession lab).
 
 ## Question 1: Create pod nginx-pod
 

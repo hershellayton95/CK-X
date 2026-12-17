@@ -34,6 +34,22 @@ plane (own cluster, jumphost, desktop, terminal):
   question and keep scratch files under `/tmp/exam`.
 - Per-session volumes/containers are destroyed with the session; do not depend
   on anything outside the session's own cluster or `/tmp/exam` surviving.
+- Never hardcode the cluster name or the node names created by the shared k3d
+  cluster (`cluster`, `k3d-cluster-server-0`, `k3d-cluster-agent-0`, ...).
+  Single-environment labs run the k3d cluster `cluster`, while multisession
+  labs name it `ckx-<12 hex>` (nodes `k3d-ckx-<12 hex>-server-0` and
+  `k3d-ckx-<12 hex>-agent-N`). Resolve the control-plane node and workers at
+  run time from `kubectl get nodes`, for example by the `-server-0` and
+  `-agent-N` suffixes with a `scripts/lib/nodes.sh` helper like
+  `facilitator/assets/exams/cka/002/scripts/lib/nodes.sh` (`entrypoint.sh`
+  archives the whole `scripts/` tree, so `lib/` ships with each lab). Discover
+  the k3d cluster name from `kubectl config current-context` (strip the `k3d-`
+  prefix) or `/etc/ckx-env` when a script runs `k3d` commands. Phrase questions
+  by that suffix ("the worker node whose name ends in `-agent-1`") and never
+  embed a shared-cluster node name in `assessment.json`, setup scripts, or
+  validation scripts. A fixed name is only acceptable for an auxiliary node
+  the lab itself creates and controls (for example `cka-008` Q8's
+  `k3d-cka-node1-0`).
 
 
 ## Step 1: Create Lab Directory Structure
@@ -343,6 +359,8 @@ Before submitting your lab:
 3. Verify that all verification scripts work correctly
 4. Ensure the answers solve the questions as expected
 5. Check that scoring and evaluation work properly
+6. Run it in single-environment mode **and** with `MULTISESSION_ENABLED=true`
+   (at least two concurrent sessions) to catch hardcoded cluster or node names
 
 ## Contribution Process
 

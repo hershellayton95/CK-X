@@ -64,12 +64,12 @@
       "id": "3",
       "namespace": "node-select",
       "machineHostname": "cka9999",
-      "question": "Label the node `k3d-cluster-agent-1` with `disk=ssd`.\n\nThen, in the namespace `node-select`, create a pod named `nginx-pod` using the `nginx:1.27` image that is scheduled **only** on that node using a `nodeSelector`.",
+      "question": "Label the worker node whose name ends in `-agent-1` with `disk=ssd`.\n\nThen, in the namespace `node-select`, create a pod named `nginx-pod` using the `nginx:1.27` image that is scheduled **only** on that node using a `nodeSelector`.",
       "concepts": ["scheduling", "node-labels", "node-selector", "pods"],
       "verification": [
         {
           "id": "1",
-          "description": "Node k3d-cluster-agent-1 is labeled disk=ssd",
+          "description": "Worker node whose name ends in -agent-1 is labeled disk=ssd",
           "verificationScriptFile": "q3_s1_validate_node_label.sh",
           "expectedOutput": "0",
           "weightage": 2
@@ -83,7 +83,7 @@
         },
         {
           "id": "3",
-          "description": "Pod is Running on k3d-cluster-agent-1",
+          "description": "Pod is Running on the worker node whose name ends in -agent-1",
           "verificationScriptFile": "q3_s3_validate_pod_placement.sh",
           "expectedOutput": "0",
           "weightage": 2
@@ -454,12 +454,12 @@
       "id": "16",
       "namespace": "maintenance",
       "machineHostname": "cka9999",
-      "question": "Node `k3d-cluster-agent-1` was taken offline for maintenance: it was cordoned and tainted with `dedicated=critical:NoSchedule`.\n\nThe deployment `critical-app` in namespace `maintenance` targets this node and its 3 pods are stuck `Pending`, leaving the application down.\n\nRestore the service:\n\n1. Make the node schedulable again (uncordon it)\n2. Remove the `dedicated=critical` taint from the node\n3. Bring the `critical-app` deployment back to 3 running replicas on that node",
+      "question": "The worker node whose name ends in `-agent-1` was taken offline for maintenance: it was cordoned and tainted with `dedicated=critical:NoSchedule`.\n\nThe deployment `critical-app` in namespace `maintenance` targets this node and its 3 pods are stuck `Pending`, leaving the application down.\n\nRestore the service:\n\n1. Make the node schedulable again (uncordon it)\n2. Remove the `dedicated=critical` taint from the node\n3. Bring the `critical-app` deployment back to 3 running replicas on that node",
       "concepts": ["cluster-maintenance", "cordon", "taints", "troubleshooting"],
       "verification": [
         {
           "id": "1",
-          "description": "Node k3d-cluster-agent-1 is uncordoned",
+          "description": "Worker node whose name ends in -agent-1 is uncordoned",
           "verificationScriptFile": "q16_s1_validate_node_uncordoned.sh",
           "expectedOutput": "0",
           "weightage": 3
@@ -480,7 +480,7 @@
         },
         {
           "id": "4",
-          "description": "All critical-app pods run on k3d-cluster-agent-1",
+          "description": "All critical-app pods run on the worker node whose name ends in -agent-1",
           "verificationScriptFile": "q16_s4_validate_pods_on_target_node.sh",
           "expectedOutput": "0",
           "weightage": 2
