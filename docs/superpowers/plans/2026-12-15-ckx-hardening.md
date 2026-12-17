@@ -1,6 +1,6 @@
 # CK-X Reliability, Security, and UX Hardening Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Ship CI coverage, durable Redis state, real health checks, an in-repo multisession E2E harness, a Docker socket proxy with preflight checks, an assessment route alias, SSE provisioning progress with polling fallback, and headless-safe installer/docs.
 
@@ -9,6 +9,8 @@
 **Tech Stack:** Node 22, Express 4, Redis 7, Docker Compose v2, Nginx, `node:test`, Bash, GitHub Actions.
 
 **Spec:** `docs/superpowers/specs/2026-12-15-ckx-hardening-design.md`
+
+**Status (2026-12-17):** Complete. All three phases merged to `master` (PRs #1–#5); final verification passed.
 
 ## Global Constraints
 
@@ -44,7 +46,7 @@
 - Consumes: existing `facilitator/package.json` `test` script.
 - Produces: required PR/push status check `facilitator-tests`.
 
-- [ ] **Step 1: Write the workflow**
+- [x] **Step 1: Write the workflow**
 
 ```yaml
 name: Tests
@@ -73,17 +75,17 @@ jobs:
       - run: npm test
 ```
 
-- [ ] **Step 2: Run the same commands locally**
+- [x] **Step 2: Run the same commands locally**
 
 Run: `cd facilitator && npm ci && npm test`
 Expected: 15 tests pass, 0 fail.
 
-- [ ] **Step 3: Validate YAML syntax**
+- [x] **Step 3: Validate YAML syntax**
 
 Run: `python3 -c 'import yaml; yaml.safe_load(open(".github/workflows/test.yml"))'`
 Expected: no output, exit 0.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add .github/workflows/test.yml
@@ -107,7 +109,7 @@ git commit -m "ci: run facilitator unit tests"
   - `GET /api/v1/health` → 200 healthy, 503 degraded.
 - Consumes: `redisClient.getClient()`.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 Create `facilitator/tests/healthService.test.js`:
 
@@ -159,12 +161,12 @@ test('getHealth is degraded when Docker is down', async () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
 
 Run: `cd facilitator && node --test tests/healthService.test.js`
 Expected: FAIL, module `../src/services/healthService` not found.
 
-- [ ] **Step 3: Implement the health pieces**
+- [x] **Step 3: Implement the health pieces**
 
 Add to `redisClient.js`:
 
@@ -231,12 +233,12 @@ Create `healthRoutes.js` with `router.get('/', healthController.getHealth)` and 
 app.use('/api/v1/health', healthRoutes);
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd facilitator && npm test`
 Expected: all tests pass, including 3 new health tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add facilitator/src/utils/redisClient.js facilitator/src/services/healthService.js \
@@ -255,7 +257,7 @@ git commit -m "feat(facilitator): add real readiness endpoint"
 - Consumes: `GET /api/v1/health` from Task 2.
 - Produces: `GET /health` (full readiness), `GET /nginx-health` (static).
 
-- [ ] **Step 1: Replace the static health location**
+- [x] **Step 1: Replace the static health location**
 
 In `nginx/default.conf`, replace `location /health` with:
 
@@ -275,7 +277,7 @@ In `nginx/default.conf`, replace `location /health` with:
   }
 ```
 
-- [ ] **Step 2: Point the facilitator healthcheck at the new endpoint**
+- [x] **Step 2: Point the facilitator healthcheck at the new endpoint**
 
 In `docker-compose.yaml`, change the facilitator healthcheck test to:
 
@@ -283,7 +285,7 @@ In `docker-compose.yaml`, change the facilitator healthcheck test to:
       test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:3000/api/v1/health"]
 ```
 
-- [ ] **Step 3: Verify configuration and behavior**
+- [x] **Step 3: Verify configuration and behavior**
 
 Run: `docker compose config -q`
 Expected: exit 0.
@@ -301,7 +303,7 @@ docker compose start facilitator
 
 Expected: first two return healthy; `/health` returns 503 or 502 while facilitator is stopped; `/nginx-health` stays 200.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add nginx/default.conf docker-compose.yaml
@@ -317,7 +319,7 @@ git commit -m "feat(health): proxy readiness through nginx"
 **Interfaces:**
 - Produces: named volume mounted at `/data` for Redis.
 
-- [ ] **Step 1: Add the volume**
+- [x] **Step 1: Add the volume**
 
 Under the Redis service:
 
@@ -332,7 +334,7 @@ Under top-level `volumes:`:
   redis-data:
 ```
 
-- [ ] **Step 2: Verify state survives container recreation**
+- [x] **Step 2: Verify state survives container recreation**
 
 Run:
 
@@ -347,11 +349,11 @@ docker compose exec -T redis redis-cli del ckx:persist-check
 
 Expected: final `get` prints `ok`; `del` prints `1`.
 
-- [ ] **Step 3: Document reset behavior**
+- [x] **Step 3: Document reset behavior**
 
 Add to `docs/multisession.md`: `docker compose down` keeps Redis state; `docker compose down -v` deletes it and is the clean-reset command.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add docker-compose.yaml docs/multisession.md
@@ -370,7 +372,7 @@ git commit -m "fix(redis): persist state across container recreation"
 - Produces: `tests/e2e/multisession-smoke.sh` exit 0 on pass, non-zero on failure.
 - Env: `BASE_URL` (default `http://localhost:30080`), `E2E_MANAGE_STACK` (default `0`), `E2E_BUILD` (default `0`), `E2E_FAULT_AFTER_CREATE` (default `0`).
 
-- [ ] **Step 1: Move and parameterize the existing harness**
+- [x] **Step 1: Move and parameterize the existing harness**
 
 Use `/tmp/opencode/ckx-multisession-smoke-v3.sh` as the baseline. Keep these assertions:
 
@@ -401,7 +403,7 @@ E2E_FAULT_AFTER_CREATE="${E2E_FAULT_AFTER_CREATE:-0}"
 - Managed: create a temp env file with test-only secrets, optionally build, `docker compose --env-file "$ENV_FILE" up -d --wait`, and on exit `docker compose --env-file "$ENV_FILE" down -v --remove-orphans`.
 - Fault mode: after creating the two exams, exit 1 deliberately; the trap must still clean those sessions.
 
-- [ ] **Step 2: Add the optional self-hosted CI job**
+- [x] **Step 2: Add the optional self-hosted CI job**
 
 Append to `.github/workflows/test.yml`:
 
@@ -415,11 +417,11 @@ Append to `.github/workflows/test.yml`:
       - run: E2E_MANAGE_STACK=1 E2E_BUILD=1 bash tests/e2e/multisession-smoke.sh
 ```
 
-- [ ] **Step 3: Document usage**
+- [x] **Step 3: Document usage**
 
 Create `tests/e2e/README.md` with prerequisites (Docker socket, k3s modules, 12 GB free RAM), default command, managed command, fault test, duration (~5-10 minutes), and cleanup semantics.
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run: `bash -n tests/e2e/multisession-smoke.sh`
 Expected: exit 0.
@@ -432,7 +434,7 @@ Run fault cleanup:
 `E2E_FAULT_AFTER_CREATE=1 bash tests/e2e/multisession-smoke.sh`
 Expected: non-zero exit; afterward admin session count is 0 and no `ckx.managed=true` containers remain.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add tests/e2e .github/workflows/test.yml
@@ -451,7 +453,7 @@ git commit -m "test(e2e): add in-repo multisession smoke harness"
 **Interfaces:**
 - Produces: exit 0 when fatal checks pass, non-zero on fatal failure; warnings do not fail.
 
-- [ ] **Step 1: Implement checks**
+- [x] **Step 1: Implement checks**
 
 Fatal:
 - `docker` and `docker compose` available.
@@ -467,7 +469,7 @@ Warnings:
 
 Use a `module_available()` helper that checks `/sys/module/<name>` and `/lib/modules/$(uname -r)/modules.builtin`.
 
-- [ ] **Step 2: Verify**
+- [x] **Step 2: Verify**
 
 Run: `bash -n scripts/preflight.sh`
 Expected: exit 0.
@@ -479,7 +481,7 @@ Run with a broken PATH and absolute bash:
 `env PATH=/tmp/empty /bin/bash scripts/preflight.sh; echo $?`
 Expected: non-zero and a clear missing-Docker message.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add scripts/preflight.sh
@@ -496,20 +498,20 @@ git commit -m "feat(scripts): add host preflight checks"
 - Consumes: preflight behavior from Task 6.
 - Produces: threat model and trusted-host requirement.
 
-- [ ] **Step 1: Write `docs/security.md`**
+- [x] **Step 1: Write `docs/security.md`**
 
 Cover: Docker control plane is root-equivalent; CK-X runs on a trusted host; only nginx is published; `SESSION_SECRET`/`INTERNAL_TOKEN` are required in production; proxy endpoint allowlist is not a sandbox; candidate containers must not reach the proxy network; preflight is a check, not a hardening boundary.
 
-- [ ] **Step 2: Link it**
+- [x] **Step 2: Link it**
 
 Add a short section to `docs/multisession.md` linking `security.md` and listing the preflight command.
 
-- [ ] **Step 3: Verify links and commands**
+- [x] **Step 3: Verify links and commands**
 
 Run: `grep -R "security.md\|preflight.sh" docs README.md`
 Expected: both referenced.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add docs/security.md docs/multisession.md
@@ -526,7 +528,7 @@ git commit -m "docs(security): document docker control plane threat model"
 - Consumes: `tecnativa/docker-socket-proxy:0.3.0`.
 - Produces: facilitator `DOCKER_HOST=tcp://docker-socket-proxy:2375`; no facilitator socket mount.
 
-- [ ] **Step 1: Add the proxy service and network**
+- [x] **Step 1: Add the proxy service and network**
 
 ```yaml
   docker-socket-proxy:
@@ -561,14 +563,14 @@ Top-level network:
     internal: true
 ```
 
-- [ ] **Step 2: Rewire the facilitator**
+- [x] **Step 2: Rewire the facilitator**
 
 - Remove `/var/run/docker.sock:/var/run/docker.sock`.
 - Add `DOCKER_HOST=tcp://docker-socket-proxy:2375`.
 - Add `ckx-docker-proxy` to facilitator networks.
 - Add `depends_on` entry `docker-socket-proxy: {condition: service_healthy}`.
 
-- [ ] **Step 3: Add isolation assertion to E2E**
+- [x] **Step 3: Add isolation assertion to E2E**
 
 After sessions are READY, assert:
 
@@ -581,13 +583,13 @@ docker network inspect ckx-docker-proxy --format '{{range .Containers}}{{.Name}}
 
 Also assert no session container name appears in `ckx-docker-proxy`.
 
-- [ ] **Step 4: Verify through the proxy**
+- [x] **Step 4: Verify through the proxy**
 
 Run: `docker compose up -d --wait`
 Run: `bash tests/e2e/multisession-smoke.sh`
 Expected: full pass. If Compose fails on a missing proxy endpoint, add only the required allowlist entry and rerun. If it still fails, stop: do not merge a partial proxy.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add docker-compose.yaml tests/e2e/multisession-smoke.sh
@@ -608,28 +610,28 @@ git commit -m "feat(security): isolate docker socket behind proxy"
 **Interfaces:**
 - Produces: `/api/v1/assessments` and `/api/v1/assements` both serve the labs list.
 
-- [ ] **Step 1: Register both paths**
+- [x] **Step 1: Register both paths**
 
 ```js
 app.use('/api/v1/assessments', assessmentRoutes);
 app.use('/api/v1/assements', assessmentRoutes);
 ```
 
-- [ ] **Step 2: Update the browser caller**
+- [x] **Step 2: Update the browser caller**
 
 Change `app/public/js/index.js` from `/facilitator/api/v1/assements/` to `/facilitator/api/v1/assessments/`.
 
-- [ ] **Step 3: Assert both routes in E2E**
+- [x] **Step 3: Assert both routes in E2E**
 
 Add curl checks for both paths, expecting HTTP 200 and a JSON `labs` array.
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run: `cd facilitator && npm test`
 Run: `bash tests/e2e/multisession-smoke.sh`
 Expected: pass; both assessment paths return 200.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add facilitator/src/app.js app/public/js/index.js tests/e2e/multisession-smoke.sh
@@ -657,7 +659,7 @@ git commit -m "feat(api): add canonical assessments route alias"
   - `GET /api/v1/exams/:examId/events` → `text/event-stream`
 - Consumes: `redisClient.getExamInfo`, `redisClient.getExamStatus`, `requireExamOwnership`.
 
-- [ ] **Step 1: Write failing payload tests**
+- [x] **Step 1: Write failing payload tests**
 
 `examStatusService.test.js`:
 
@@ -739,19 +741,19 @@ test('stream clears timers when the client disconnects', async () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
 
 Run: `cd facilitator && node --test tests/examStatusService.test.js tests/examEventsService.test.js`
 Expected: FAIL, modules not found.
 
-- [ ] **Step 3: Implement services and refactor status**
+- [x] **Step 3: Implement services and refactor status**
 
 - Move the phase/message logic from `examController.getExamStatus` into `buildStatusPayload`.
 - `examController.getExamStatus` calls it.
 - `examEventsService` exports `formatSseEvent`, `isTerminalStatus`, and `streamExamStatus(req, res, {getExamInfo, getExamStatus, multisessionEnabled, intervalMs = 1000, heartbeatMs = 15000})`.
 - Stream behavior: headers `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `Connection: keep-alive`; send current payload immediately; poll every `intervalMs`; emit only on change; heartbeat comment every `heartbeatMs`; clear both timers on terminal status or `req.on('close')`. Use the injected `timers` object so the disconnect test can observe cleanup.
 
-- [ ] **Step 4: Add controller and route**
+- [x] **Step 4: Add controller and route**
 
 Controller `streamExamStatus`:
 - Load exam info; 404 if missing.
@@ -763,7 +765,7 @@ Route:
 router.get('/:examId/events', attachSession, requireExamOwnership, examController.streamExamStatus);
 ```
 
-- [ ] **Step 5: Add nginx streaming location**
+- [x] **Step 5: Add nginx streaming location**
 
 Before the generic `/facilitator/api/` location:
 
@@ -781,7 +783,7 @@ Before the generic `/facilitator/api/` location:
   }
 ```
 
-- [ ] **Step 6: Update the browser with fallback**
+- [x] **Step 6: Update the browser with fallback**
 
 In `app/public/js/index.js`:
 - Add `watchExamStatus(examId)` that opens `EventSource('/facilitator/api/v1/exams/${examId}/events')`.
@@ -789,7 +791,7 @@ In `app/public/js/index.js`:
 - On `error`: close the EventSource and call `pollExamStatus(examId)` only if the stream has not already settled. A normal close after `READY` must not start polling.
 - Replace the two existing `pollExamStatus(data.id)` call sites with `watchExamStatus(data.id)`.
 
-- [ ] **Step 7: Verify**
+- [x] **Step 7: Verify**
 
 Run: `cd facilitator && npm test`
 Expected: all tests pass.
@@ -798,7 +800,7 @@ Run the stack; create a lab; confirm the browser shows progress. Then:
 - Stop the facilitator after READY and confirm the UI fallback does not crash.
 - `curl -N -b <cookie> http://localhost:30080/facilitator/api/v1/exams/<id>/events` emits `data:` frames and closes on READY.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add facilitator/src/services/examStatusService.js facilitator/src/services/examEventsService.js \
@@ -820,7 +822,7 @@ git commit -m "feat(ux): stream provisioning progress over sse"
 - Consumes: `scripts/preflight.sh` from Task 6.
 - Produces: headless-safe deploy script, no fixed sleeps, k3d check.
 
-- [ ] **Step 1: Update `compose-deploy.sh`**
+- [x] **Step 1: Update `compose-deploy.sh`**
 
 - Parse `--skip-preflight`.
 - Run `bash scripts/preflight.sh` before build unless skipped; abort on fatal.
@@ -843,13 +845,13 @@ fi
 docker compose exec -T k8s-api-server k3d cluster list | grep -q "${CLUSTER_NAME:-cluster}"
 ```
 
-- [ ] **Step 2: Update docs**
+- [x] **Step 2: Update docs**
 
 - `scripts/COMPOSE-DEPLOY.md`: remove stale paths/KIND wording, document `--skip-preflight`.
 - `README.md`: link preflight, `/health` vs `/nginx-health`, E2E command.
 - `docs/multisession.md`: Redis persistence/reset, socket proxy, preflight.
 
-- [ ] **Step 3: Verify**
+- [x] **Step 3: Verify**
 
 Run: `bash -n compose-deploy.sh`
 Expected: exit 0.
@@ -861,7 +863,7 @@ Run the deploy script against the local test stack with test images:
 `CKX_REGISTRY=ckx SESSION_IMAGE_TAG=test ./compose-deploy.sh --skip-preflight`
 Expected: services healthy, k3d cluster detected, printed URL, no `open` failure on headless host.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add compose-deploy.sh scripts/COMPOSE-DEPLOY.md README.md docs/multisession.md
@@ -872,22 +874,22 @@ git commit -m "fix(deploy): headless-safe installer and refreshed docs"
 
 **Files:** none.
 
-- [ ] **Step 1: Run unit tests**
+- [x] **Step 1: Run unit tests**
 
 Run: `cd facilitator && npm test`
 Expected: all pass, 0 fail.
 
-- [ ] **Step 2: Run full E2E**
+- [x] **Step 2: Run full E2E**
 
 Run: `bash tests/e2e/multisession-smoke.sh`
 Expected: `SMOKE TEST PASSED`.
 
-- [ ] **Step 3: Run fault cleanup**
+- [x] **Step 3: Run fault cleanup**
 
 Run: `E2E_FAULT_AFTER_CREATE=1 bash tests/e2e/multisession-smoke.sh`
 Expected: non-zero exit; afterward session count 0 and no managed containers.
 
-- [ ] **Step 4: Verify routes and health**
+- [x] **Step 4: Verify routes and health**
 
 Run:
 
@@ -900,11 +902,22 @@ curl -fsS http://localhost:30080/facilitator/api/v1/assements/ >/dev/null
 
 Expected: all exit 0.
 
-- [ ] **Step 5: Confirm clean tree**
+- [x] **Step 5: Confirm clean tree**
 
 Run: `git status --short`
 Expected: empty.
 
-- [ ] **Step 6: Report evidence**
+- [x] **Step 6: Report evidence**
 
 Record exact commands and results for the final summary. No success claim without output.
+
+
+---
+
+## Completion evidence (2026-12-17)
+
+- `cd facilitator && npm test`: 29/29 passed (also verified on Node 22 container).
+- `bash tests/e2e/multisession-smoke.sh`: `SMOKE TEST PASSED`, `default_rc=0`; two concurrent labs, proxy isolation, SSE, restart persistence, grading, cleanup.
+- `E2E_FAULT_AFTER_CREATE=1 bash tests/e2e/multisession-smoke.sh`: `fault_rc=1` expected; cleanup left `sessions=0` and `managed_containers=0`.
+- Routes/health on rebuilt stack: `/health` 200, `/nginx-health` 200, `/facilitator/api/v1/assessments/` 200, `/facilitator/api/v1/assements/` 200.
+- `git status --short`: empty after commit.
