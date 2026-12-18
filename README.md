@@ -32,13 +32,15 @@ Watch live demo video showcasing the CK-X Simulator in action:
 
 #### Linux & macOS
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/hershellayton95/CK-X/master/scripts/install.sh | bash
 ```
 
 #### Windows ( make sure WSL2 is enabled in the docker desktop )
 ```powershell
-irm  https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.ps1 | iex
+irm  https://raw.githubusercontent.com/hershellayton95/CK-X/master/scripts/install.ps1 | iex
 ```
+
+The installer prompts for the container image version: `latest` (latest published release), `dev` (latest `master` build), or a specific tag such as `1.1.4`. For unattended Linux/macOS installs, pass `--version <tag>` through `bash -s --` (for example `... | bash -s -- --version dev`); on Windows set `$env:CKX_VERSION = "dev"` first.
 
 ### Manual Installation
 For detailed installation instructions, please refer to our [Deployment Guide](scripts/COMPOSE-DEPLOY.md).

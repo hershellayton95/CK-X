@@ -1,6 +1,10 @@
 # PowerShell script for installing CK-X Simulator
 # Requires PowerShell 5.0 or higher
 
+param(
+    [string]$Version = $env:CKX_VERSION
+)
+
 try {
     # Color definitions for output
     $Red = [System.Console]::ForegroundColor = "Red"
@@ -14,21 +18,22 @@ try {
     function Write-ColorOutput {
         param (
             [string]$Message,
-            [string]$Color
+            [string]$Color,
+            [switch]$NoNewline
         )
         
         if ($Color -eq "Red") {
-            Write-Host $Message -ForegroundColor Red
+            Write-Host $Message -ForegroundColor Red -NoNewline:$NoNewline
         } elseif ($Color -eq "Green") {
-            Write-Host $Message -ForegroundColor Green
+            Write-Host $Message -ForegroundColor Green -NoNewline:$NoNewline
         } elseif ($Color -eq "Yellow") {
-            Write-Host $Message -ForegroundColor Yellow
+            Write-Host $Message -ForegroundColor Yellow -NoNewline:$NoNewline
         } elseif ($Color -eq "Blue") {
-            Write-Host $Message -ForegroundColor Blue
+            Write-Host $Message -ForegroundColor Blue -NoNewline:$NoNewline
         } elseif ($Color -eq "Cyan") {
-            Write-Host $Message -ForegroundColor Cyan
+            Write-Host $Message -ForegroundColor Cyan -NoNewline:$NoNewline
         } else {
-            Write-Host $Message
+            Write-Host $Message -NoNewline:$NoNewline
         }
     }
 
@@ -46,7 +51,7 @@ try {
         Write-ColorOutput "CK-X Simulator: Kubernetes Certification Exam Simulator" "Cyan"
         Write-ColorOutput "Practice in a realistic environment for CKA, CKAD, and more" "Cyan"
         Write-ColorOutput "==============================================================" "Cyan"
-        Write-ColorOutput " Facing any issues? Please report at: https://github.com/sailor-sh/CK-X/issues" "Cyan"
+        Write-ColorOutput " Facing any issues? Please report at: https://github.com/hershellayton95/CK-X/issues" "Cyan"
         Write-Host ""
     }
 
@@ -221,10 +226,69 @@ try {
                 return $true
             } catch {
                 Write-ColorOutput "Could not automatically open browser. Please visit:" "Yellow"
-                Write-ColorOutput "https://play.sailor.sh/" "Green"
+                Write-ColorOutput "http://localhost:30080/" "Green"
                 return $false
             }
         }
+    }
+
+    # Function to choose the container image version
+    function Select-ImageVersion {
+        param([string]$RequestedVersion)
+
+        $validPattern = '^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$'
+        if (-not [string]::IsNullOrWhiteSpace($RequestedVersion)) {
+            $selected = $RequestedVersion.Trim()
+            if ($selected -notmatch $validPattern) {
+                Write-ColorOutput "✗ Invalid image version: $selected" "Red"
+                Write-ColorOutput "Use a valid container tag such as latest, dev, or 1.1.4." "Yellow"
+                return $null
+            }
+            return $selected
+        }
+
+        Write-ColorOutput "Select CK-X Image Version" "Blue"
+        Write-ColorOutput "==============================================================" "Cyan"
+        Write-ColorOutput "  1) latest  - latest published stable release" "Green"
+        Write-ColorOutput "  2) dev     - latest build from the master branch" "Green"
+        Write-ColorOutput "  3) custom  - enter a specific tag (for example 1.1.4)" "Green"
+
+        $choice = Read-Host "Choice [1]"
+        if ([string]::IsNullOrWhiteSpace($choice)) { $choice = "1" }
+
+        switch ($choice.Trim()) {
+            { $_ -in @("1", "latest") } { return "latest" }
+            { $_ -in @("2", "dev") } { return "dev" }
+            { $_ -in @("3", "custom") } {
+                $custom = Read-Host "Image tag"
+                if ([string]::IsNullOrWhiteSpace($custom) -or $custom.Trim() -notmatch $validPattern) {
+                    Write-ColorOutput "✗ Invalid image version: $custom" "Red"
+                    return $null
+                }
+                return $custom.Trim()
+            }
+            default {
+                if ($choice.Trim() -match $validPattern) {
+                    return $choice.Trim()
+                }
+                Write-ColorOutput "✗ Invalid image version: $choice" "Red"
+                return $null
+            }
+        }
+    }
+
+    # Function to persist registry and selected tag for Docker Compose
+    function Set-EnvFile {
+        param([string]$ImageVersion)
+
+        $envPath = ".env"
+        $lines = @()
+        if (Test-Path $envPath) {
+            $lines = @(Get-Content $envPath | Where-Object { $_ -notmatch '^(CKX_REGISTRY|SESSION_IMAGE_TAG)=' })
+        }
+        $lines += "CKX_REGISTRY=ghcr.io/hershellayton95"
+        $lines += "SESSION_IMAGE_TAG=$ImageVersion"
+        Set-Content -Path $envPath -Value $lines -Encoding ASCII
     }
 
     # Main installation function
@@ -248,6 +312,12 @@ try {
         # Create project directory
         Write-ColorOutput "Setting Up Installation" "Blue"
         Write-ColorOutput "==============================================================" "Cyan"
+        $selectedVersion = Select-ImageVersion -RequestedVersion $Version
+        if (-not $selectedVersion) {
+            Write-ColorOutput "Installation cancelled due to invalid image version." "Red"
+            return
+        }
+        Write-ColorOutput "✓ Using CK-X image version: $selectedVersion" "Green"
         Write-ColorOutput "Creating project directory..." "Yellow"
         
         $installDir = "ck-x-simulator"
@@ -258,7 +328,7 @@ try {
         
         # Download docker-compose.yml
         Write-ColorOutput "Downloading Docker Compose file..." "Yellow"
-        $composeUrl = "https://raw.githubusercontent.com/sailor-sh/CK-X/master/docker-compose.yaml"
+        $composeUrl = "https://raw.githubusercontent.com/hershellayton95/CK-X/master/docker-compose.yaml"
         
         if (Test-Command curl) {
             curl.exe -fsSL $composeUrl -o docker-compose.yml
@@ -273,9 +343,12 @@ try {
             return
         }
         Write-ColorOutput "✓ Docker Compose file downloaded" "Green"
+
+        Set-EnvFile -ImageVersion $selectedVersion
+        Write-ColorOutput "✓ Selected image version recorded in .env: $selectedVersion" "Green"
         
         # Pull images
-        Write-ColorOutput "Pulling Docker images..." "Yellow"
+        Write-ColorOutput "Pulling Docker images ($selectedVersion)..." "Yellow"
         docker compose pull
         if ($LASTEXITCODE -ne 0) {
             Write-ColorOutput "✗ Failed to pull Docker images" "Red"
@@ -332,6 +405,7 @@ try {
         Write-ColorOutput "==============================================================" "Cyan"
         Write-ColorOutput "CK-X Simulator has been installed in: " -NoNewline
         Write-ColorOutput "$(Get-Location), run all below commands from this directory" "Green"
+        Write-ColorOutput "Image version: $selectedVersion (edit SESSION_IMAGE_TAG in .env, then docker compose pull && docker compose up -d)" "Green"
         Write-ColorOutput "To stop CK-X: " -NoNewline
         Write-ColorOutput "docker compose down --volumes --remove-orphans --rmi all" "Green"
         Write-ColorOutput "To Restart CK-X: " -NoNewline
@@ -341,7 +415,7 @@ try {
         Write-ColorOutput "To remove only CK-X images: " -NoNewline
         Write-ColorOutput "docker compose down --rmi all" "Green"
         Write-ColorOutput "To access CK-X Simulator: " -NoNewline
-        Write-ColorOutput "https://play.sailor.sh/" "Green"
+        Write-ColorOutput "http://localhost:30080/" "Green"
         Write-ColorOutput "To access CK-X Simulator locally use: " -NoNewline
         Write-ColorOutput "http://localhost:30080/" "Green"
         Write-Host ""

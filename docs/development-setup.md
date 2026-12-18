@@ -51,12 +51,17 @@ Images are tagged `${CKX_REGISTRY:-ghcr.io/hershellayton95}/<service>:${SESSION_
 `.github/workflows/publish-images.yml` builds all seven CK-X images and pushes
 them to GitHub Container Registry as `ghcr.io/<owner>/ck-x-*`:
 
-- triggers: pushing a `vX.Y.Z` tag, or running the workflow manually on
-  `master` (the manual button appears once the workflow is on the default
-  branch);
-- tags: `X.Y.Z`, `X.Y`, `sha-<short>`, and `latest` (tag pushes and manual
-  `master` runs);
+- triggers: pushing to `master`, pushing a `vX.Y.Z` tag, or running the
+  workflow manually (the manual button appears once the workflow is on the
+  default branch);
+- tags: `master` pushes (and manual runs on `master`) publish `dev` and
+  `sha-<short>`; `vX.Y.Z` tag pushes publish `X.Y.Z`, `X.Y`, `sha-<short>`,
+  and `latest`;
 - auth: the built-in `GITHUB_TOKEN`, no extra secrets.
+
+The installer prompts for the image version (`latest`, `dev`, or a specific
+tag). For unattended installs, pass `--version <tag>` to `install.sh` or set
+`CKX_VERSION` for PowerShell.
 
 Use the published images instead of building locally:
 
