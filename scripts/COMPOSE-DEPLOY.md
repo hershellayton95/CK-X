@@ -24,13 +24,13 @@ warns about a busy port or low CPU/RAM.
 Open Terminal and run:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.sh | bash   
+curl -fsSL https://raw.githubusercontent.com/hershellayton95/CK-X/master/scripts/install.sh | bash
 ```
 
 or, if the current user does not have the permission to run docker commands:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/hershellayton95/CK-X/master/scripts/install.sh | sudo bash
 ```
 
 ### Windows
@@ -38,8 +38,14 @@ curl -fsSL https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/insta
 Open PowerShell as Administrator and run:
 
 ```powershell
-irm https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/hershellayton95/CK-X/master/scripts/install.ps1 | iex
 ```
+
+The installer prompts for the image version: `latest` (latest published
+release), `dev` (latest `master` build), or a specific tag such as `1.1.4`.
+For unattended installs, use `bash -s -- --version dev` on Linux/macOS, or set
+`$env:CKX_VERSION = "dev"` before running the Windows installer. The chosen
+`CKX_REGISTRY` and `SESSION_IMAGE_TAG` are written to `.env`.
 
 ## Manual Installation
 
@@ -47,7 +53,7 @@ irm https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.ps1 
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/sailor-sh/CK-X.git
+   git clone https://github.com/hershellayton95/CK-X.git
    cd CK-X
    ```
 
@@ -69,13 +75,13 @@ irm https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.ps1 
 
    The manual equivalent is `docker compose up -d --build --wait`.
 
-### Via Script 
+### Via Script
 
 If you prefer to install manually or the quick install doesn't work:
 
 1. Download the installation script:
-   - Linux/macOS: [install.sh](https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.sh)
-   - Windows: [install.ps1](https://raw.githubusercontent.com/sailor-sh/CK-X/master/scripts/install.ps1)
+   - Linux/macOS: [install.sh](https://raw.githubusercontent.com/hershellayton95/CK-X/master/scripts/install.sh)
+   - Windows: [install.ps1](https://raw.githubusercontent.com/hershellayton95/CK-X/master/scripts/install.ps1)
 
 2. Run the script:
    - Linux/macOS:
@@ -146,7 +152,7 @@ docker compose up -d
 ### Common Issues
 
 1. **Port 30080 Already in Use**
-   - Check what's using the port: 
+   - Check what's using the port:
      - Windows: `netstat -ano | findstr :30080`
      - Linux/Mac: `lsof -i :30080`
    - Stop the conflicting service or change the port in docker-compose.yml
@@ -177,7 +183,7 @@ docker compose up -d
 
 If you encounter issues:
 1. Check the logs: `docker compose logs -f`
-2. Visit our [GitHub Issues](https://github.com/sailor-sh/CK-X/issues)
+2. Visit our [GitHub Issues](https://github.com/hershellayton95/CK-X/issues)
 3. Contact support with logs and system information
 
 ## Uninstallation
