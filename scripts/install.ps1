@@ -2,7 +2,10 @@
 # Requires PowerShell 5.0 or higher
 
 param(
-    [string]$Version = $env:CKX_VERSION
+    [string]$Version = $env:CKX_VERSION,
+    [string]$HttpProxy = $env:HTTP_PROXY,
+    [string]$HttpsProxy = $env:HTTPS_PROXY,
+    [string]$NoProxy = $env:CKX_NO_PROXY
 )
 
 try {
@@ -13,6 +16,8 @@ try {
     $Blue = [System.Console]::ForegroundColor = "Blue"
     $Cyan = [System.Console]::ForegroundColor = "Cyan"
     $DefaultColor = [System.Console]::ResetColor()
+    # Keep in sync with x-proxy-env in docker-compose.yaml.
+    $DefaultNoProxy = "localhost,127.0.0.1,::1,redis,facilitator,webapp,nginx,jumphost,k8s-api-server,r500.gateway,remote-terminal,remote-desktop,docker-socket-proxy,ckx-facilitator,host.docker.internal,gateway.docker.internal,.local"
 
     # Function to print colored text
     function Write-ColorOutput {
@@ -277,17 +282,73 @@ try {
         }
     }
 
-    # Function to persist registry and selected tag for Docker Compose
+    # Function to apply proxy settings to this PowerShell process so the
+    # compose download and docker compose commands use them immediately.
+    function Set-ProxyEnvironment {
+        param([string]$HttpProxy, [string]$HttpsProxy, [string]$NoProxy)
+
+        if (-not [string]::IsNullOrWhiteSpace($HttpProxy)) {
+            $env:HTTP_PROXY = $HttpProxy
+            $env:http_proxy = $HttpProxy
+        }
+        if (-not [string]::IsNullOrWhiteSpace($HttpsProxy)) {
+            $env:HTTPS_PROXY = $HttpsProxy
+            $env:https_proxy = $HttpsProxy
+        }
+        if (-not [string]::IsNullOrWhiteSpace($NoProxy)) {
+            $env:CKX_NO_PROXY = $NoProxy
+            $env:NO_PROXY = $NoProxy
+            $env:no_proxy = $NoProxy
+        }
+    }
+
+    # Function to persist registry, selected tag, and proxy settings for
+    # Docker Compose builds and containers.
     function Set-EnvFile {
-        param([string]$ImageVersion)
+        param(
+            [string]$ImageVersion,
+            [string]$HttpProxy,
+            [string]$HttpsProxy,
+            [string]$NoProxy
+        )
 
         $envPath = ".env"
+        $existingNoProxy = $null
+        if (Test-Path $envPath) {
+            $existingNoProxy = @(Get-Content $envPath | Where-Object { $_ -match '^CKX_NO_PROXY=' } | Select-Object -First 1)
+            if ($existingNoProxy) {
+                $existingNoProxy = $existingNoProxy -replace '^CKX_NO_PROXY=', ''
+            }
+        }
+
+        if ([string]::IsNullOrWhiteSpace($NoProxy) -and -not [string]::IsNullOrWhiteSpace($existingNoProxy)) {
+            $NoProxy = $existingNoProxy
+        }
+        if ([string]::IsNullOrWhiteSpace($NoProxy) -and
+            (-not [string]::IsNullOrWhiteSpace($HttpProxy) -or -not [string]::IsNullOrWhiteSpace($HttpsProxy))) {
+            if ([string]::IsNullOrWhiteSpace($env:NO_PROXY)) {
+                $NoProxy = $DefaultNoProxy
+            } else {
+                $NoProxy = "$env:NO_PROXY,$DefaultNoProxy"
+            }
+        } elseif (-not [string]::IsNullOrWhiteSpace($NoProxy) -and -not $NoProxy.Contains($DefaultNoProxy)) {
+            $NoProxy = "$NoProxy,$DefaultNoProxy"
+        }
+
         $lines = @()
         if (Test-Path $envPath) {
-            $lines = @(Get-Content $envPath | Where-Object { $_ -notmatch '^(CKX_REGISTRY|SESSION_IMAGE_TAG)=' })
+            $lines = @(Get-Content $envPath | Where-Object {
+                $_ -notmatch '^(CKX_REGISTRY|SESSION_IMAGE_TAG)=' -and
+                ([string]::IsNullOrWhiteSpace($HttpProxy) -or $_ -notmatch '^HTTP_PROXY=') -and
+                ([string]::IsNullOrWhiteSpace($HttpsProxy) -or $_ -notmatch '^HTTPS_PROXY=') -and
+                ([string]::IsNullOrWhiteSpace($NoProxy) -or $_ -notmatch '^CKX_NO_PROXY=')
+            })
         }
         $lines += "CKX_REGISTRY=ghcr.io/hershellayton95"
         $lines += "SESSION_IMAGE_TAG=$ImageVersion"
+        if (-not [string]::IsNullOrWhiteSpace($HttpProxy)) { $lines += "HTTP_PROXY=$HttpProxy" }
+        if (-not [string]::IsNullOrWhiteSpace($HttpsProxy)) { $lines += "HTTPS_PROXY=$HttpsProxy" }
+        if (-not [string]::IsNullOrWhiteSpace($NoProxy)) { $lines += "CKX_NO_PROXY=$NoProxy" }
         Set-Content -Path $envPath -Value $lines -Encoding ASCII
     }
 
@@ -318,6 +379,10 @@ try {
             return
         }
         Write-ColorOutput "✓ Using CK-X image version: $selectedVersion" "Green"
+        Set-ProxyEnvironment -HttpProxy $HttpProxy -HttpsProxy $HttpsProxy -NoProxy $NoProxy
+        if (-not [string]::IsNullOrWhiteSpace($HttpProxy) -or -not [string]::IsNullOrWhiteSpace($HttpsProxy)) {
+            Write-ColorOutput "✓ Using the configured HTTP(S) proxy" "Green"
+        }
         Write-ColorOutput "Creating project directory..." "Yellow"
         
         $installDir = "ck-x-simulator"
@@ -344,7 +409,7 @@ try {
         }
         Write-ColorOutput "✓ Docker Compose file downloaded" "Green"
 
-        Set-EnvFile -ImageVersion $selectedVersion
+        Set-EnvFile -ImageVersion $selectedVersion -HttpProxy $HttpProxy -HttpsProxy $HttpsProxy -NoProxy $NoProxy
         Write-ColorOutput "✓ Selected image version recorded in .env: $selectedVersion" "Green"
         
         # Pull images
@@ -352,6 +417,7 @@ try {
         docker compose pull
         if ($LASTEXITCODE -ne 0) {
             Write-ColorOutput "✗ Failed to pull Docker images" "Red"
+            Write-ColorOutput "If this host only reaches the internet through a proxy, configure the Docker daemon proxy too (docs/proxy.md), then rerun." "Yellow"
             Write-Host "Press any key to continue..."
             $null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
             return
@@ -406,6 +472,9 @@ try {
         Write-ColorOutput "CK-X Simulator has been installed in: " -NoNewline
         Write-ColorOutput "$(Get-Location), run all below commands from this directory" "Green"
         Write-ColorOutput "Image version: $selectedVersion (edit SESSION_IMAGE_TAG in .env, then docker compose pull && docker compose up -d)" "Green"
+        if (-not [string]::IsNullOrWhiteSpace($HttpProxy) -or -not [string]::IsNullOrWhiteSpace($HttpsProxy)) {
+            Write-ColorOutput "Proxy: configured (HTTP(S)_PROXY and CKX_NO_PROXY are in .env)" "Green"
+        }
         Write-ColorOutput "To stop CK-X: " -NoNewline
         Write-ColorOutput "docker compose down --volumes --remove-orphans --rmi all" "Green"
         Write-ColorOutput "To Restart CK-X: " -NoNewline

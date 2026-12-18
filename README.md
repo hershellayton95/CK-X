@@ -42,6 +42,11 @@ irm  https://raw.githubusercontent.com/hershellayton95/CK-X/master/scripts/insta
 
 The installer prompts for the container image version: `latest` (latest published release), `dev` (latest `master` build), or a specific tag such as `1.1.4`. For unattended Linux/macOS installs, pass `--version <tag>` through `bash -s --` (for example `... | bash -s -- --version dev`); on Windows set `$env:CKX_VERSION = "dev"` first.
 
+If the host reaches the internet only through an HTTP proxy, see
+[docs/proxy.md](docs/proxy.md). The installer accepts `--proxy <url>` (or
+`--http-proxy` / `--https-proxy`) and writes the settings to `.env`; the Docker
+daemon needs its own proxy configuration for image pulls.
+
 ### Manual Installation
 For detailed installation instructions, please refer to our [Deployment Guide](scripts/COMPOSE-DEPLOY.md).
 

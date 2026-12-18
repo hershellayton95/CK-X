@@ -3,6 +3,11 @@ exec >> /proc/1/fd/1 2>&1
 
 # Cleanup script to remove the K3d cluster
 
+# SSH sessions do not inherit the container environment.
+if [ -f /etc/ckx-proxy-env ]; then
+    . /etc/ckx-proxy-env
+fi
+
 CLUSTER_NAME=${1:-cluster}
 
 # Check if CLUSTER_NAME is set

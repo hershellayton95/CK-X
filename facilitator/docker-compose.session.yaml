@@ -12,6 +12,16 @@ x-ckx-labels: &ckx-labels
   ckx.managed: "true"
   ckx.session: "${SESSION_ID}"
 
+# Outbound HTTP(S) proxy for this session's containers. The facilitator
+# forwards HTTP_PROXY/HTTPS_PROXY/CKX_NO_PROXY from its own environment.
+x-proxy-env: &proxy-env
+  HTTP_PROXY: ${HTTP_PROXY:-${http_proxy:-}}
+  HTTPS_PROXY: ${HTTPS_PROXY:-${https_proxy:-}}
+  NO_PROXY: ${CKX_NO_PROXY:-localhost,127.0.0.1,::1,redis,facilitator,webapp,nginx,jumphost,k8s-api-server,r500.gateway,remote-terminal,remote-desktop,docker-socket-proxy,ckx-facilitator,host.docker.internal,gateway.docker.internal,.local}
+  http_proxy: ${HTTP_PROXY:-${http_proxy:-}}
+  https_proxy: ${HTTPS_PROXY:-${https_proxy:-}}
+  no_proxy: ${CKX_NO_PROXY:-localhost,127.0.0.1,::1,redis,facilitator,webapp,nginx,jumphost,k8s-api-server,r500.gateway,remote-terminal,remote-desktop,docker-socket-proxy,ckx-facilitator,host.docker.internal,gateway.docker.internal,.local}
+
 services:
   # k3d/k3s cluster host
   k8s-api-server:
@@ -23,7 +33,8 @@ services:
       - "6443"
       - "22"
     environment:
-      - CLUSTER_NAME=${SESSION_CLUSTER_NAME}
+      <<: *proxy-env
+      CLUSTER_NAME: ${SESSION_CLUSTER_NAME}
     volumes:
       - kube-config:/home/candidate/.kube
     labels: *ckx-labels
@@ -55,9 +66,10 @@ services:
     expose:
       - "22"
     environment:
-      - CLUSTER_NAME=${SESSION_CLUSTER_NAME}
-      - FACILITATOR_URL=${FACILITATOR_URL:-http://facilitator:3000}
-      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-}
+      <<: *proxy-env
+      CLUSTER_NAME: ${SESSION_CLUSTER_NAME}
+      FACILITATOR_URL: ${FACILITATOR_URL:-http://facilitator:3000}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}
     volumes:
       - kube-config:/home/candidate/.kube
     labels: *ckx-labels
@@ -90,10 +102,11 @@ services:
       - "6901"
       - "5000"
     environment:
-      - VNC_PW=${VNC_PASSWORD:-vncpassword}
-      - VNC_PASSWORD=${VNC_PASSWORD:-vncpassword}
-      - VNC_VIEW_ONLY=false
-      - VNC_RESOLUTION=1280x800
+      <<: *proxy-env
+      VNC_PW: ${VNC_PASSWORD:-vncpassword}
+      VNC_PASSWORD: ${VNC_PASSWORD:-vncpassword}
+      VNC_VIEW_ONLY: "false"
+      VNC_RESOLUTION: 1280x800
     labels: *ckx-labels
     networks:
       # Shared control network for browser routing, plus this session's own
@@ -124,7 +137,8 @@ services:
     expose:
       - "22"
     environment:
-      - REMOTE_TERMINAL_PASSWORD=${TERMINAL_PASSWORD:-}
+      <<: *proxy-env
+      REMOTE_TERMINAL_PASSWORD: ${TERMINAL_PASSWORD:-}
     labels: *ckx-labels
     networks:
       # Shared control network for the webapp, plus this session's own network

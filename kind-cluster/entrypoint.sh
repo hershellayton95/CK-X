@@ -8,6 +8,30 @@
 echo "$(date '+%Y-%m-%d %H:%M:%S') | ===== INITIALIZATION STARTED ====="
 echo "$(date '+%Y-%m-%d %H:%M:%S') | Executing container startup script..."
 
+# SSH sessions do not inherit the container environment. Persist outbound
+# proxy settings for login shells and for env-setup/env-cleanup, which the
+# jumphost invokes over SSH. k3d node containers receive the same values from
+# env-setup so k3s/containerd image pulls can use the proxy too.
+single_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+proxy_file=/etc/ckx-proxy-env
+: > "$proxy_file"
+if [ -n "${HTTP_PROXY:-}${HTTPS_PROXY:-}${http_proxy:-}${https_proxy:-}" ]; then
+    {
+        printf 'export HTTP_PROXY=%s\n' "$(single_quote "${HTTP_PROXY:-${http_proxy:-}}")"
+        printf 'export HTTPS_PROXY=%s\n' "$(single_quote "${HTTPS_PROXY:-${https_proxy:-}}")"
+        printf 'export http_proxy=%s\n' "$(single_quote "${http_proxy:-${HTTP_PROXY:-}}")"
+        printf 'export https_proxy=%s\n' "$(single_quote "${https_proxy:-${HTTPS_PROXY:-}}")"
+        printf 'export NO_PROXY=%s\n' "$(single_quote "${NO_PROXY:-${no_proxy:-}}")"
+        printf 'export no_proxy=%s\n' "$(single_quote "${no_proxy:-${NO_PROXY:-}}")"
+    } > "$proxy_file"
+fi
+chmod 644 "$proxy_file"
+mkdir -p /etc/profile.d
+printf 'if [ -f /etc/ckx-proxy-env ]; then . /etc/ckx-proxy-env; fi\n' > /etc/profile.d/ckx-proxy.sh
+chmod 644 /etc/profile.d/ckx-proxy.sh
+
 # Execute current entrypoint script
 if [ -f /usr/local/bin/startup.sh ]; then
     sh /usr/local/bin/startup.sh &

@@ -6,6 +6,9 @@ exec >> /proc/1/fd/1 2>&1
 if [ -f /etc/ckx-env ]; then
   . /etc/ckx-env
 fi
+if [ -f /etc/ckx-proxy-env ]; then
+  . /etc/ckx-proxy-env
+fi
 
 CLUSTER_NAME=${CLUSTER_NAME:-cluster}
 

@@ -3,7 +3,8 @@
 #
 # Usage: bash scripts/preflight.sh
 # Env:   ENV_FILE (default <repo>/.env), DOCKER_SOCKET, MULTISESSION_ENABLED,
-#        MAX_SESSIONS, SESSION_SECRET, INTERNAL_TOKEN
+#        MAX_SESSIONS, SESSION_SECRET, INTERNAL_TOKEN, HTTP_PROXY, HTTPS_PROXY,
+#        CKX_NO_PROXY
 set -uo pipefail
 
 SCRIPT_DIR=${BASH_SOURCE[0]%/*}
@@ -109,6 +110,24 @@ if [ -n "$socket_path" ]; then
     fi
   else
     error "Docker socket not found ($socket_path)"
+  fi
+fi
+
+# --- Proxy ----------------------------------------------------------------
+if [ -n "${HTTP_PROXY:-}${HTTPS_PROXY:-}" ]; then
+  ok 'HTTP(S) proxy configured for builds and containers'
+  daemon_proxy=$(docker info --format '{{.HttpProxy}}{{.HttpsProxy}}' 2>/dev/null || true)
+  if [ -n "$daemon_proxy" ]; then
+    ok 'Docker daemon proxy is configured'
+  else
+    warning 'Docker daemon has no proxy configured; image pulls may fail (see docs/proxy.md)'
+  fi
+  proxy_bypass=${CKX_NO_PROXY:-}
+  if [ -n "$proxy_bypass" ]; then
+    case ",$proxy_bypass," in
+      *",docker-socket-proxy,"*) ok 'CKX_NO_PROXY includes the Docker socket proxy' ;;
+      *) warning 'CKX_NO_PROXY is missing docker-socket-proxy; Docker CLI traffic may go through the proxy' ;;
+    esac
   fi
 fi
 

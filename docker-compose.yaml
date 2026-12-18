@@ -9,22 +9,45 @@ x-machine-hostnames: &machine-hostnames
   - playground9999
   - other9999
 
+# Outbound HTTP(S) proxy for image builds and container runtime. Set these in
+# .env on hosts that can only reach the internet through a proxy. Keep the
+# in-stack names in NO_PROXY so Docker CLI, SSH, kubectl, and local service
+# calls never go through the proxy.
+x-proxy-env: &proxy-env
+  HTTP_PROXY: ${HTTP_PROXY:-${http_proxy:-}}
+  HTTPS_PROXY: ${HTTPS_PROXY:-${https_proxy:-}}
+  NO_PROXY: ${CKX_NO_PROXY:-localhost,127.0.0.1,::1,redis,facilitator,webapp,nginx,jumphost,k8s-api-server,r500.gateway,remote-terminal,remote-desktop,docker-socket-proxy,ckx-facilitator,host.docker.internal,gateway.docker.internal,.local}
+  http_proxy: ${HTTP_PROXY:-${http_proxy:-}}
+  https_proxy: ${HTTPS_PROXY:-${https_proxy:-}}
+  no_proxy: ${CKX_NO_PROXY:-localhost,127.0.0.1,::1,redis,facilitator,webapp,nginx,jumphost,k8s-api-server,r500.gateway,remote-terminal,remote-desktop,docker-socket-proxy,ckx-facilitator,host.docker.internal,gateway.docker.internal,.local}
+
+x-build-proxy: &build-proxy
+  args:
+    HTTP_PROXY: ${HTTP_PROXY:-${http_proxy:-}}
+    HTTPS_PROXY: ${HTTPS_PROXY:-${https_proxy:-}}
+    NO_PROXY: ${CKX_NO_PROXY:-localhost,127.0.0.1,::1,redis,facilitator,webapp,nginx,jumphost,k8s-api-server,r500.gateway,remote-terminal,remote-desktop,docker-socket-proxy,ckx-facilitator,host.docker.internal,gateway.docker.internal,.local}
+    http_proxy: ${HTTP_PROXY:-${http_proxy:-}}
+    https_proxy: ${HTTPS_PROXY:-${https_proxy:-}}
+    no_proxy: ${CKX_NO_PROXY:-localhost,127.0.0.1,::1,redis,facilitator,webapp,nginx,jumphost,k8s-api-server,r500.gateway,remote-terminal,remote-desktop,docker-socket-proxy,ckx-facilitator,host.docker.internal,gateway.docker.internal,.local}
+
 services:
   # VNC Server (Ubuntu)
   remote-desktop:
     image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-remote-desktop:${SESSION_IMAGE_TAG:-dev}
     build:
       context: ./remote-desktop
+      <<: *build-proxy
     hostname: terminal
     shm_size: 512m # Electron and Firefox share memory through /dev/shm
     expose:
       - "5901" # VNC port (internal only)
       - "6901" # Web VNC port (internal only)
     environment:
-      - VNC_PW=bakku-the-wizard
-      - VNC_PASSWORD=bakku-the-wizard
-      - VNC_VIEW_ONLY=false
-      - VNC_RESOLUTION=1280x800
+      <<: *proxy-env
+      VNC_PW: bakku-the-wizard
+      VNC_PASSWORD: bakku-the-wizard
+      VNC_VIEW_ONLY: "false"
+      VNC_RESOLUTION: 1280x800
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:6901/"]
       interval: 10s
@@ -46,19 +69,21 @@ services:
     image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-webapp:${SESSION_IMAGE_TAG:-dev}
     build:
       context: ./app
+      <<: *build-proxy
     expose:
       - "3000" # Only exposed to internal network
     environment:
-      - VNC_SERVICE_HOST=remote-desktop
-      - VNC_SERVICE_PORT=6901
-      - VNC_PASSWORD=bakku-the-wizard
-      - SSH_HOST=remote-terminal
-      - SSH_PORT=22
-      - SSH_USER=candidate
-      - SSH_PASSWORD=password
+      <<: *proxy-env
+      VNC_SERVICE_HOST: remote-desktop
+      VNC_SERVICE_PORT: "6901"
+      VNC_PASSWORD: bakku-the-wizard
+      SSH_HOST: remote-terminal
+      SSH_PORT: "22"
+      SSH_USER: candidate
+      SSH_PASSWORD: password
       # Multisession: resolve this browser's desktop/terminal from the
       # facilitator by forwarding its session cookie.
-      - FACILITATOR_URL=${FACILITATOR_URL:-http://facilitator:3000}
+      FACILITATOR_URL: ${FACILITATOR_URL:-http://facilitator:3000}
     deploy:
       resources:
         limits:
@@ -81,6 +106,7 @@ services:
     image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-nginx:${SESSION_IMAGE_TAG:-dev}
     build:
       context: ./nginx
+      <<: *build-proxy
     depends_on:
       - webapp
       - remote-desktop
@@ -112,15 +138,17 @@ services:
     image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-jumphost:${SESSION_IMAGE_TAG:-dev}
     build:
       context: ./jumphost
+      <<: *build-proxy
     hostname: ${MACHINE_HOSTNAME:-ckad9999}
     privileged: true
     # No external port mappings - only accessible internally
     expose:
       - "22" # SSH port (internal only)
     environment:
-      - CLUSTER_NAME=cluster
-      - FACILITATOR_URL=${FACILITATOR_URL:-http://facilitator:3000}
-      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-}
+      <<: *proxy-env
+      CLUSTER_NAME: cluster
+      FACILITATOR_URL: ${FACILITATOR_URL:-http://facilitator:3000}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}
     volumes:
       - kube-config:/home/candidate/.kube # Shared volume for Kubernetes config
     deploy:
@@ -144,9 +172,11 @@ services:
     image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-remote-terminal:${SESSION_IMAGE_TAG:-dev}
     build:
       context: ./remote-terminal
+      <<: *build-proxy
     hostname: remote-terminal
     expose:
       - "22" # SSH port (internal only)
+    environment: *proxy-env
     deploy:
       resources:
         limits:
@@ -168,12 +198,14 @@ services:
     image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-k8s-api-server:${SESSION_IMAGE_TAG:-dev}
     build:
       context: ./kind-cluster
+      <<: *build-proxy
     container_name: kind-cluster
     hostname: k8s-api-server
     privileged: true # Required for running containers inside KIND
     expose:
       - "6443"
       - "22"
+    environment: *proxy-env
     volumes:
       - kube-config:/home/candidate/.kube # Shared volume for Kubernetes config
     deploy:
@@ -277,41 +309,46 @@ services:
     build:
       context: ./facilitator
       dockerfile: Dockerfile
+      <<: *build-proxy
     hostname: facilitator
     container_name: ckx-facilitator
     expose:
       - "3000"
     environment:
-      - PORT=3000
-      - NODE_ENV=prod
-      - SSH_HOST=jumphost
-      - SSH_PORT=22
-      - SSH_USERNAME=candidate
-      - LOG_LEVEL=info
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
+      <<: *proxy-env
+      PORT: "3000"
+      NODE_ENV: prod
+      SSH_HOST: jumphost
+      SSH_PORT: "22"
+      SSH_USERNAME: candidate
+      LOG_LEVEL: info
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
       # Session provisioning goes through the restricted proxy, not the host
       # socket mount.
-      - DOCKER_HOST=tcp://docker-socket-proxy:2375
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
       # Multisession (see docs/multisession.md). Flag defaults to false so the
       # current single-environment flow is unchanged.
-      - MULTISESSION_ENABLED=${MULTISESSION_ENABLED:-false}
-      - MAX_SESSIONS=${MAX_SESSIONS:-3}
-      - SESSION_SECRET=${SESSION_SECRET:-}
-      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-}
-      - FACILITATOR_URL=${FACILITATOR_URL:-http://facilitator:3000}
-      - SESSION_IMAGE_TAG=${SESSION_IMAGE_TAG:-dev}
+      MULTISESSION_ENABLED: ${MULTISESSION_ENABLED:-false}
+      MAX_SESSIONS: ${MAX_SESSIONS:-3}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}
+      FACILITATOR_URL: ${FACILITATOR_URL:-http://facilitator:3000}
+      SESSION_IMAGE_TAG: ${SESSION_IMAGE_TAG:-dev}
       # Registry prefix for the per-session images; keep in sync with the
       # root compose so `docker compose pull` and session creation agree.
-      - CKX_REGISTRY=${CKX_REGISTRY:-ghcr.io/hershellayton95}
-      - EXAM_DATA_TTL_SECONDS=${EXAM_DATA_TTL_SECONDS:-28800}
-      - SESSION_TTL_SECONDS=${SESSION_TTL_SECONDS:-28800}
-      - SESSION_IDLE_SECONDS=${SESSION_IDLE_SECONDS:-1800}
-      - SESSION_SWEEP_INTERVAL_SECONDS=${SESSION_SWEEP_INTERVAL_SECONDS:-60}
-      - SESSION_CONTROL_NETWORK=${SESSION_CONTROL_NETWORK:-ckx-sessions}
-      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
-      - ENV_PROVIDER=${ENV_PROVIDER:-docker-compose}
-      - SELF_CONTAINER_NAME=ckx-facilitator
+      CKX_REGISTRY: ${CKX_REGISTRY:-ghcr.io/hershellayton95}
+      EXAM_DATA_TTL_SECONDS: ${EXAM_DATA_TTL_SECONDS:-28800}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-28800}
+      SESSION_IDLE_SECONDS: ${SESSION_IDLE_SECONDS:-1800}
+      SESSION_SWEEP_INTERVAL_SECONDS: ${SESSION_SWEEP_INTERVAL_SECONDS:-60}
+      SESSION_CONTROL_NETWORK: ${SESSION_CONTROL_NETWORK:-ckx-sessions}
+      # Forward the bypass list so per-session Compose interpolation sees the
+      # same custom domains as the root stack.
+      CKX_NO_PROXY: ${CKX_NO_PROXY:-localhost,127.0.0.1,::1,redis,facilitator,webapp,nginx,jumphost,k8s-api-server,r500.gateway,remote-terminal,remote-desktop,docker-socket-proxy,ckx-facilitator,host.docker.internal,gateway.docker.internal,.local}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      ENV_PROVIDER: ${ENV_PROVIDER:-docker-compose}
+      SELF_CONTAINER_NAME: ckx-facilitator
     restart: unless-stopped
     depends_on:
       jumphost:

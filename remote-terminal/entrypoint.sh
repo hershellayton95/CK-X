@@ -10,4 +10,29 @@ if [ -n "${REMOTE_TERMINAL_PASSWORD:-}" ]; then
     echo "candidate:${REMOTE_TERMINAL_PASSWORD}" | chpasswd
 fi
 
+# SSH sessions do not inherit the container environment. Persist outbound
+# proxy settings so candidate shells and lab commands can reach the proxy.
+single_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+proxy_file=/etc/ckx-proxy-env
+: > "$proxy_file"
+if [ -n "${HTTP_PROXY:-}${HTTPS_PROXY:-}${http_proxy:-}${https_proxy:-}" ]; then
+    {
+        printf 'export HTTP_PROXY=%s\n' "$(single_quote "${HTTP_PROXY:-${http_proxy:-}}")"
+        printf 'export HTTPS_PROXY=%s\n' "$(single_quote "${HTTPS_PROXY:-${https_proxy:-}}")"
+        printf 'export http_proxy=%s\n' "$(single_quote "${http_proxy:-${HTTP_PROXY:-}}")"
+        printf 'export https_proxy=%s\n' "$(single_quote "${https_proxy:-${HTTPS_PROXY:-}}")"
+        printf 'export NO_PROXY=%s\n' "$(single_quote "${NO_PROXY:-${no_proxy:-}}")"
+        printf 'export no_proxy=%s\n' "$(single_quote "${no_proxy:-${NO_PROXY:-}}")"
+    } > "$proxy_file"
+fi
+chmod 644 "$proxy_file"
+mkdir -p /etc/profile.d
+printf 'if [ -f /etc/ckx-proxy-env ]; then . /etc/ckx-proxy-env; fi\n' > /etc/profile.d/ckx-proxy.sh
+chmod 644 /etc/profile.d/ckx-proxy.sh
+if [ -f /home/candidate/.bashrc ] && ! grep -q 'ckx-proxy-env' /home/candidate/.bashrc; then
+    printf '\nif [ -f /etc/ckx-proxy-env ]; then . /etc/ckx-proxy-env; fi\n' >> /home/candidate/.bashrc
+fi
+
 exec /usr/sbin/sshd -D
