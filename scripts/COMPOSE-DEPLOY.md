@@ -42,7 +42,7 @@ irm https://raw.githubusercontent.com/hershellayton95/CK-X/master/scripts/instal
 ```
 
 The installer prompts for the image version: `latest` (latest published
-release), `dev` (latest `master` build), or a specific tag such as `1.1.4`.
+release), `dev` (latest `master` build), or a specific tag such as `1.1.5`.
 For unattended installs, use `bash -s -- --version dev` on Linux/macOS, or set
 `$env:CKX_VERSION = "dev"` before running the Windows installer. The chosen
 `CKX_REGISTRY` and `SESSION_IMAGE_TAG` are written to `.env`.

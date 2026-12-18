@@ -44,7 +44,7 @@ docker compose up -d --build
 ```
 
 This command builds and starts all services defined in `docker-compose.yaml`.
-Images are tagged `${CKX_REGISTRY:-ghcr.io/hershellayton95}/<service>:${SESSION_IMAGE_TAG:-1.1.4}`. Set `CKX_REGISTRY=ckx` for local-only tags.
+Images are tagged `${CKX_REGISTRY:-ghcr.io/hershellayton95}/<service>:${SESSION_IMAGE_TAG:-dev}`. Set `CKX_REGISTRY=ckx` for local-only tags.
 
 ### 2b. Published images (GHCR)
 
@@ -124,7 +124,7 @@ The SSH service is not directly exposed outside the container network and is acc
 ```yaml
 # From docker-compose.yaml
 remote-desktop:
-  image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-remote-desktop:${SESSION_IMAGE_TAG:-1.1.4}
+  image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-remote-desktop:${SESSION_IMAGE_TAG:-dev}
   hostname: terminal
   expose:
     - "5901"  # VNC port (internal only)
@@ -143,7 +143,7 @@ The remote desktop provides a graphical interface for the exam environment.
 ```yaml
 # From docker-compose.yaml
 webapp:
-  image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-webapp:${SESSION_IMAGE_TAG:-1.1.4}
+  image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-webapp:${SESSION_IMAGE_TAG:-dev}
   expose:
     - "3000"  # Only exposed to internal network
   environment:
@@ -163,7 +163,7 @@ The web application serves as the frontend interface for the simulator.
 ```yaml
 # From docker-compose.yaml
 nginx:
-  image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-nginx:${SESSION_IMAGE_TAG:-1.1.4}
+  image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-nginx:${SESSION_IMAGE_TAG:-dev}
   ports:
     - "30080:80"  # Expose Nginx on port 30080
 ```
@@ -175,7 +175,7 @@ Nginx is the only service directly exposed to users and handles routing to inter
 ```yaml
 # From docker-compose.yaml
 k8s-api-server:
-  image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-k8s-api-server:${SESSION_IMAGE_TAG:-1.1.4}
+  image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-k8s-api-server:${SESSION_IMAGE_TAG:-dev}
   container_name: kind-cluster
   hostname: k8s-api-server
   privileged: true  # Required for running k3d/k3s inside the container
@@ -197,7 +197,7 @@ creation does not depend on pulling from registries.
 ```yaml
 # From docker-compose.yaml
 facilitator:
-  image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-facilitator:${SESSION_IMAGE_TAG:-1.1.4}
+  image: ${CKX_REGISTRY:-ghcr.io/hershellayton95}/ck-x-facilitator:${SESSION_IMAGE_TAG:-dev}
   hostname: facilitator
   expose:
     - "3000"          # internal only; nginx proxies /facilitator/api/

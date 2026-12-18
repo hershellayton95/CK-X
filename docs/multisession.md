@@ -89,7 +89,7 @@ Roll back by setting it back to `false`.
 | `SESSION_SECRET` | — | HMAC secret for signed session cookies. Required when enabled; production refuses to start if missing or shorter than 32 characters. |
 | `INTERNAL_TOKEN` | — | Shared secret for service-to-service calls (per-session jumphost asset download). Required when enabled; production refuses to start if missing or shorter than 16 characters. |
 | `FACILITATOR_URL` | `http://facilitator:3000` | Asset URL used by per-session jumphosts. |
-| `SESSION_IMAGE_TAG` | `1.1.4` (compose default) | Image tag built by the root compose and used by per-session stacks. Use `latest`, `dev` (master builds), or a release tag. |
+| `SESSION_IMAGE_TAG` | `dev` (compose default) | Image tag built by the root compose and used by per-session stacks. Use `latest`, a release tag, or `dev` (master builds). |
 | `CKX_REGISTRY` | `ghcr.io/hershellayton95` | Registry/namespace prefix for every image. Use `ckx` for local-only tags or `ghcr.io/<owner>` for published images; the facilitator passes it into the session compose. |
 | `SESSION_CONTROL_NETWORK` | `ckx-sessions` | Shared network the webapp and every session desktop/terminal join, so the webapp routes each browser without runtime network attach/detach. |
 | `SESSION_TTL_SECONDS` | `28800` | Hard session deadline. The Redis record and session cookie never outlive it. |
