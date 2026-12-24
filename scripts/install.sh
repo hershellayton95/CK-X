@@ -128,7 +128,7 @@ validate_version() {
     local version="$1"
     if [[ ! "$version" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]]; then
         echo -e "${RED}✗ Invalid image version: ${version}${NC}" >&2
-        echo -e "${YELLOW}Use a valid container tag such as latest, dev, or 1.1.6.${NC}" >&2
+        echo -e "${YELLOW}Use a valid container tag such as latest, dev, or 1.1.7.${NC}" >&2
         return 1
     fi
 }
@@ -150,7 +150,7 @@ choose_version() {
     echo -e "${CYAN}==============================================================${NC}"
     echo -e "  ${GREEN}1)${NC} latest  - latest published stable release"
     echo -e "  ${GREEN}2)${NC} dev     - latest build from the master branch"
-    echo -e "  ${GREEN}3)${NC} custom  - enter a specific tag (for example 1.1.6)"
+    echo -e "  ${GREEN}3)${NC} custom  - enter a specific tag (for example 1.1.7)"
 
     local choice custom
     printf '%s' "Choice [1]: " >&2
