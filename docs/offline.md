@@ -87,7 +87,7 @@ Options:
 | `--registry <prefix>` | Image registry/namespace prefix (default `ghcr.io/hershellayton95`). Stored in `manifest.json`. |
 | `--charts-dir <dir>` | Reuse already-downloaded chart `.tgz` files instead of fetching them. |
 | `--docs-dir <dir>` | Reuse an already-mirrored `kubernetes.io` documentation root (must contain `docs/home/index.html`) instead of downloading it. |
-| `--skip-pull` | Do not pull images; verify every required image is already in the local Docker daemon and export it. Useful after pre-pulling through a mirror or when Docker Hub rate-limits anonymous pulls. |
+| `--skip-pull` | Do not pull missing images; fail if any required image is absent from the local Docker daemon. Normally export reuses images already present locally and only pulls missing ones. Useful after pre-pulling through a mirror or when Docker Hub rate-limits anonymous pulls. |
 
 Export details:
 
@@ -107,6 +107,9 @@ Export details:
   are bundled so labs can pin either version.
 - Some intentionally invalid or unavailable tags are skipped rather than
   bundled.
+- Images already present in the local Docker daemon are reused, including
+  non-CK-X images from a previously imported bundle; only missing images are
+  pulled.
 - If Docker Hub returns `toomanyrequests`, authenticate `docker login` on the
   export host or wait for the rate-limit window, then rerun. Alternatively
   pre-pull with your own mirror/credentials and export with `--skip-pull`.
@@ -336,7 +339,7 @@ bind-mounted read-only.
 | Helm reports repository not found | Run `helm repo list` and re-add the bundled repo (`helm repo add bitnami https://charts.bitnami.com/bitnami`); the wrapper synthesizes it offline. |
 | Desktop page references external CDN | Verify the browser is served by the built webapp image containing `app/public/vendor/`; all `cdn.*` references in the HTML are local `/vendor/...` paths. |
 | **Kubernetes Documentation** opens an unreachable site | Confirm the bundle contains `docs-site/docs/home/index.html`, the offline `nginx` container mounts `docs-site/`, and `GET /docs-site/docs/home/` returns `200`. `--docs-dir` can reuse a local mirror when re-exporting. |
-| Export fails with `toomanyrequests` | Authenticate with `docker login` or use `--skip-pull` after pre-pulling/mirroring, then re-export. |
+| Export fails with `toomanyrequests` | Missing images could not be pulled. Authenticate with `docker login` or use `--skip-pull` after pre-pulling/mirroring, then re-export. |
 | Export fails on chart download | Pass `--charts-dir <dir>` with the four `.tgz` files, or retry when the chart repositories are reachable. |
 
 See [multisession.md](multisession.md) for concurrent-session capacity and

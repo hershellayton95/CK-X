@@ -429,13 +429,19 @@ export_bundle() {
   done
 
   if [ "$skip_pull" = 0 ]; then
-    info "Pulling ${#all_images[@]} images"
-    local i=0
+    info "Checking ${#all_images[@]} images (pulling only missing ones)"
+    local i=0 local_count=0 pulled_count=0
     for ref in "${all_images[@]}"; do
       i=$((i + 1))
-      printf '  [%d/%d] %s\n' "$i" "${#all_images[@]}" "$ref"
+      if docker image inspect "$ref" >/dev/null 2>&1; then
+        local_count=$((local_count + 1))
+        continue
+      fi
+      printf '  [%d/%d] pulling %s\n' "$i" "${#all_images[@]}" "$ref"
       docker pull "$ref" >/dev/null
+      pulled_count=$((pulled_count + 1))
     done
+    ok "Images ready (${local_count} local, ${pulled_count} pulled)"
   else
     info "Skipping pulls; verifying all images are present locally"
     for ref in "${all_images[@]}"; do
