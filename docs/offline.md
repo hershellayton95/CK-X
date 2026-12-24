@@ -220,6 +220,10 @@ and warns on non-`Linux/amd64` hosts and residual HTTP(S) proxy variables.
   - The in-page search box is rewritten to the local `/docs-site/search/`
     page and runs against the bundled English Pagefind index; search results
     are restricted to documentation pages.
+  - In the browser desktop container, Firefox starts on
+    `http://nginx/docs-site/docs/home/` and shows a
+    **Kubernetes Documentation (Offline)** bookmark in its toolbar when
+    `CKX_OFFLINE=true`.
   - External links inside the snapshot (for example GitHub "edit this page"
     links) and the separate Linux Foundation **Exam Instructions** link remain
     external; all Kubernetes documentation navigation and assets are local.

@@ -67,12 +67,13 @@ def parse_proxy(value):
 
 http_proxy = parse_proxy(os.environ.get("HTTP_PROXY") or os.environ.get("http_proxy"))
 https_proxy = parse_proxy(os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy"))
-if not http_proxy and not https_proxy:
+offline_docs = (os.environ.get("CKX_OFFLINE") or "").strip().lower() == "true"
+if not http_proxy and not https_proxy and not offline_docs:
     sys.exit(0)
-if not http_proxy:
-    http_proxy = https_proxy
-if not https_proxy:
+if http_proxy and not https_proxy:
     https_proxy = http_proxy
+if https_proxy and not http_proxy:
+    http_proxy = https_proxy
 
 policy_path = "/etc/firefox/policies/policies.json"
 try:
@@ -81,20 +82,46 @@ try:
 except (OSError, ValueError):
     data = {"policies": {}}
 policies = data.setdefault("policies", {})
-proxy = policies.setdefault("Proxy", {})
-proxy["Mode"] = "manual"
-proxy["HTTPProxy"] = http_proxy
-if http_proxy == https_proxy:
-    proxy["UseHTTPProxyForAllProtocols"] = True
-    proxy.pop("SSLProxy", None)
-else:
-    proxy["UseHTTPProxyForAllProtocols"] = False
-    proxy["SSLProxy"] = https_proxy
 
-no_proxy = os.environ.get("NO_PROXY") or os.environ.get("no_proxy") or os.environ.get("CKX_NO_PROXY") or ""
-bypass = [part.strip() for part in no_proxy.split(",") if part.strip()]
-if bypass:
-    proxy["Passthrough"] = ", ".join(bypass)
+if http_proxy and https_proxy:
+    proxy = policies.setdefault("Proxy", {})
+    proxy["Mode"] = "manual"
+    proxy["HTTPProxy"] = http_proxy
+    if http_proxy == https_proxy:
+        proxy["UseHTTPProxyForAllProtocols"] = True
+        proxy.pop("SSLProxy", None)
+    else:
+        proxy["UseHTTPProxyForAllProtocols"] = False
+        proxy["SSLProxy"] = https_proxy
+
+    no_proxy = os.environ.get("NO_PROXY") or os.environ.get("no_proxy") or os.environ.get("CKX_NO_PROXY") or ""
+    bypass = [part.strip() for part in no_proxy.split(",") if part.strip()]
+    if bypass:
+        proxy["Passthrough"] = ", ".join(bypass)
+
+if offline_docs:
+    docs_url = (os.environ.get("CKX_DOCS_URL") or "").strip() or "http://nginx/docs-site/docs/home/"
+    if docs_url.startswith("/"):
+        docs_url = "http://nginx" + docs_url
+    policies["Homepage"] = {
+        "URL": docs_url,
+        "StartPage": "homepage",
+        "Locked": False,
+    }
+    policies["DisplayBookmarksToolbar"] = "always"
+    bookmarks = policies.get("Bookmarks")
+    if not isinstance(bookmarks, list):
+        bookmarks = []
+    bookmarks = [
+        item for item in bookmarks
+        if not (isinstance(item, dict) and item.get("Title") == "Kubernetes Documentation (Offline)")
+    ]
+    bookmarks.append({
+        "Title": "Kubernetes Documentation (Offline)",
+        "URL": docs_url,
+        "Placement": "toolbar",
+    })
+    policies["Bookmarks"] = bookmarks
 
 with open(policy_path, "w", encoding="utf-8") as fh:
     json.dump(data, fh, indent=2)

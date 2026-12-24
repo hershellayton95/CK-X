@@ -15,6 +15,14 @@ x-offline-env: &offline-env
   CKX_OFFLINE_DIR: /opt/ckx-offline
   CKX_OFFLINE_REGISTRY: ${CKX_OFFLINE_REGISTRY:-offline-registry:5000}
 
+x-offline-proxy-clear: &offline-proxy-clear
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  http_proxy: ""
+  https_proxy: ""
+  NO_PROXY: ""
+  no_proxy: ""
+
 services:
   # Read-only local registry backed by the bundle's registry/ directory.
   offline-registry:
@@ -50,13 +58,10 @@ services:
 
   remote-desktop:
     pull_policy: never
-    environment: &offline-proxy-clear
-      HTTP_PROXY: ""
-      HTTPS_PROXY: ""
-      http_proxy: ""
-      https_proxy: ""
-      NO_PROXY: ""
-      no_proxy: ""
+    environment:
+      <<: *offline-proxy-clear
+      CKX_OFFLINE: "true"
+      CKX_DOCS_URL: http://nginx/docs-site/docs/home/
   webapp:
     pull_policy: never
     environment:

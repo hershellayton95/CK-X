@@ -130,6 +130,7 @@ services:
       retries: 3
     networks:
       - ckx-network
+      - ckx-sessions
 
   # Jump Host. One container serves every category in single-environment mode,
   # so every category name is aliased below. `hostname` stays configurable for

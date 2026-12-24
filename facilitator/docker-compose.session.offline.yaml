@@ -24,6 +24,8 @@ services:
       https_proxy: ""
       NO_PROXY: ""
       no_proxy: ""
+      CKX_OFFLINE: "true"
+      CKX_DOCS_URL: http://nginx/docs-site/docs/home/
 
   remote-terminal:
     pull_policy: never

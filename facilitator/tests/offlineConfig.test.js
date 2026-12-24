@@ -83,6 +83,7 @@ test('root offline compose adds a read-only internal registry and never pulls', 
     assert.match(serviceBlock(compose, service), /HTTP_PROXY: ""|offline-proxy-clear/, `${service} should clear proxies`);
   }
   assert.match(serviceBlock(compose, 'webapp'), /CKX_DOCS_URL: \/docs-site\/docs\/home\//);
+  assert.match(serviceBlock(compose, 'remote-desktop'), /CKX_DOCS_URL: http:\/\/nginx\/docs-site\/docs\/home\//);
   assert.match(serviceBlock(compose, 'nginx'), /docs-site:\/opt\/ckx-offline\/docs-site:ro/);
   assert.match(compose, /ckx-offline-registry:\n    name: ckx-offline-registry/);
 });
@@ -103,6 +104,9 @@ test('session offline compose mounts the bundle and joins the internal registry'
     assert.match(block, /ckx-offline-registry: \{\}/, `${service} should join the offline registry network`);
   }
   assert.match(compose, /ckx-offline-registry:\n    external: true/);
+  const remoteDesktop = serviceBlock(compose, 'remote-desktop');
+  assert.match(remoteDesktop, /CKX_OFFLINE: "true"/);
+  assert.match(remoteDesktop, /CKX_DOCS_URL: http:\/\/nginx\/docs-site\/docs\/home\//);
 });
 
 test('documents and env example cover offline mode', () => {
@@ -138,5 +142,10 @@ test('offline documentation snapshot is served locally and wired into the exam U
   assert.match(examJs, /api\/ui-config/);
   assert.match(examJs, /Kubernetes Documentation \(Offline\)/);
 
-  assert.match(read('docs/offline.md'), /docs-site/);
+  const firefoxStartup = read('remote-desktop/startup.sh');
+  assert.match(firefoxStartup, /Kubernetes Documentation \(Offline\)/);
+  assert.match(firefoxStartup, /CKX_DOCS_URL/);
+  assert.match(read('docker-compose.yaml'), /nginx:[\s\S]*?- ckx-sessions/);
+
+  assert.match(read('docs/offline.md'), /Kubernetes Documentation \(Offline\)/);
 });
