@@ -122,6 +122,7 @@ test('documents and env example cover offline mode', () => {
 test('offline documentation snapshot is served locally and wired into the exam UI', () => {
   const nginxConf = read('nginx/default.conf');
   assert.match(nginxConf, /location = \/docs-site/);
+  assert.match(nginxConf, /absolute_redirect off;/);
   assert.match(nginxConf, /alias \/opt\/ckx-offline\/docs-site\//);
 
   const routes = read('app/services/route-service.js');
