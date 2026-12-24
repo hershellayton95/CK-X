@@ -15,6 +15,8 @@ A powerful Kubernetes certification practice environment that provides a realist
 - **Fast lab startup**: the k3d CLI and the k3s/k3d images are baked into the
   cluster image and loaded at container start, so new clusters do not wait on
   registry pulls
+- **Full offline mode**: run on air-gapped Linux/amd64 hosts from an exported
+  bundle with no builds, pulls, or CDN downloads ([docs/offline.md](docs/offline.md))
 - **Multisession mode** for 2–5 concurrent candidates, each with an isolated
   cluster, desktop, and terminal
 - **Provisioning progress**: the UI reports `PROVISIONING` (session containers),
@@ -47,6 +49,25 @@ If the host reaches the internet only through an HTTP proxy, see
 `--http-proxy` / `--https-proxy`) and writes the settings to `.env`; the Docker
 daemon needs its own proxy configuration for image pulls.
 
+#### Fully offline / air-gapped Linux hosts
+
+Export a self-contained bundle on an internet-connected Linux/amd64 host, copy
+it to the offline host, then install without any network access:
+
+```bash
+# On the connected host (matching CK-X checkout)
+bash scripts/offline-bundle.sh export --output /srv/ckx-offline-1.1.5 --version 1.1.5
+
+# On the air-gapped host
+bash scripts/install.sh --offline --bundle /srv/ckx-offline-1.1.5
+```
+
+Offline mode vendors browser assets, preloads host/cluster/jumphost/workload
+images and a read-only local registry, caches manifests and Helm charts, and
+uses offline Compose overrides with `--no-build --pull never`. See
+[docs/offline.md](docs/offline.md) for bundle contents, export options,
+manual Compose usage, updates, and troubleshooting.
+
 ### Manual Installation
 For detailed installation instructions, please refer to our [Deployment Guide](scripts/COMPOSE-DEPLOY.md).
 
@@ -60,10 +81,12 @@ bash scripts/preflight.sh
 
 Then build and start. The helper runs preflight, `docker compose build`, waits for
 health checks, and prints the URL; `--skip-preflight` is available if you
-already ran it:
+already ran it. For an offline bundle, pass `--offline --bundle <dir>` (see
+[docs/offline.md](docs/offline.md)):
 
 ```bash
 ./compose-deploy.sh
+./compose-deploy.sh --offline --bundle /srv/ckx-offline-1.1.5
 ```
 
 Manual equivalent:

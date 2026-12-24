@@ -23,6 +23,12 @@ const COMPOSE_FILE_CANDIDATES = [
   path.resolve(process.cwd(), 'docker-compose.session.yaml')
 ].filter(Boolean);
 
+const COMPOSE_OFFLINE_FILE_CANDIDATES = [
+  process.env.SESSION_COMPOSE_OFFLINE_FILE,
+  path.resolve(__dirname, '../../../docker-compose.session.offline.yaml'),
+  path.resolve(process.cwd(), 'docker-compose.session.offline.yaml')
+].filter(Boolean);
+
 const MANAGED_LABEL = 'ckx.managed=true';
 const SESSION_LABEL = 'ckx.session';
 
@@ -34,6 +40,24 @@ function composeFile() {
     );
   }
   return found;
+}
+
+function composeOfflineFile() {
+  if (!config.offline.enabled) return null;
+  const found = COMPOSE_OFFLINE_FILE_CANDIDATES.find(candidate => fs.existsSync(candidate));
+  if (!found) {
+    throw new Error(
+      `Offline session compose file not found. Looked in: ${COMPOSE_OFFLINE_FILE_CANDIDATES.join(', ')}`
+    );
+  }
+  return found;
+}
+
+function composeFileArgs() {
+  const args = ['-f', composeFile()];
+  const offlineFile = composeOfflineFile();
+  if (offlineFile) args.push('-f', offlineFile);
+  return args;
 }
 
 function projectName(sessionId) {
@@ -66,7 +90,7 @@ function containerName(sessionId, service) {
  * Environment for `docker compose` interpolation. Only the fields the session
  * compose file references are relevant.
  */
-function composeEnv({ sessionId, vncPassword, terminalPassword, machineHostname }) {
+function baseComposeEnv({ sessionId, vncPassword, terminalPassword, machineHostname }) {
   return {
     ...process.env,
     SESSION_ID: sessionId,
@@ -79,6 +103,21 @@ function composeEnv({ sessionId, vncPassword, terminalPassword, machineHostname 
     VNC_PASSWORD: vncPassword || '',
     TERMINAL_PASSWORD: terminalPassword || ''
   };
+}
+
+function composeEnv(params) {
+  const env = baseComposeEnv(params);
+
+  if (config.offline.enabled) {
+    if (!config.offline.hostDir) {
+      throw new Error('CKX_OFFLINE_HOST_DIR must be set to the host-visible offline bundle path when CKX_OFFLINE=true');
+    }
+    env.CKX_OFFLINE = 'true';
+    env.CKX_OFFLINE_HOST_DIR = config.offline.hostDir;
+    env.CKX_OFFLINE_REGISTRY = config.offline.registry;
+  }
+
+  return env;
 }
 
 async function execDocker(args, options = {}) {
@@ -112,9 +151,25 @@ async function execDocker(args, options = {}) {
 }
 
 async function composeDown(sessionId, vncPassword) {
+  let fileArgs;
+  try {
+    fileArgs = composeFileArgs();
+  } catch (error) {
+    // Best-effort cleanup must still work if the offline override is missing.
+    fileArgs = ['-f', composeFile()];
+  }
+  let env;
+  try {
+    env = composeEnv({ sessionId, vncPassword });
+  } catch (error) {
+    // Offline cleanup may run after the bundle path was unset; the base compose
+    // file does not need CKX_OFFLINE_HOST_DIR, so fall back to it.
+    env = baseComposeEnv({ sessionId, vncPassword });
+    fileArgs = ['-f', composeFile()];
+  }
   return execDocker(
-    ['compose', '-p', projectName(sessionId), '-f', composeFile(), 'down', '-v', '--remove-orphans'],
-    { env: composeEnv({ sessionId, vncPassword }), timeout: 180000, ignoreErrors: true }
+    ['compose', '-p', projectName(sessionId), ...fileArgs, 'down', '-v', '--remove-orphans'],
+    { env, timeout: 180000, ignoreErrors: true }
   );
 }
 
@@ -175,7 +230,9 @@ async function ensureControlNetwork() {
 async function createSession({ sessionId, examId, vncPassword, terminalPassword, machineHostname }) {
   const project = projectName(sessionId);
   const file = composeFile();
+  const fileArgs = composeFileArgs();
   const env = composeEnv({ sessionId, vncPassword, terminalPassword, machineHostname });
+  const offline = config.offline.enabled;
 
   logger.info(`Provisioning session environment ${project} (exam ${examId})`);
 
@@ -184,10 +241,9 @@ async function createSession({ sessionId, examId, vncPassword, terminalPassword,
   // A retry after a partial failure must not collide with leftover containers.
   await composeDown(sessionId, vncPassword);
 
-  await execDocker(
-    ['compose', '-p', project, '-f', file, 'up', '-d', '--wait', '--remove-orphans'],
-    { env, timeout: 15 * 60 * 1000 }
-  );
+  const upArgs = ['compose', '-p', project, ...fileArgs, 'up', '-d', '--wait', '--remove-orphans'];
+  if (offline) upArgs.push('--no-build', '--pull', 'never');
+  await execDocker(upArgs, { env, timeout: 15 * 60 * 1000 });
 
   await connectSelfToNetwork(networkName(sessionId));
 

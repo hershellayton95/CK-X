@@ -1,5 +1,10 @@
 # Running CK-X behind an HTTP proxy
 
+> **Offline deployments do not use proxies.** With `CKX_OFFLINE=true` the
+> offline Compose overrides clear HTTP(S) proxy variables and all traffic stays
+> on local container networks and the read-only bundle registry. See
+> [offline.md](offline.md) instead of this guide for air-gapped installs.
+
 CK-X needs internet access for two separate paths:
 
 1. **Image pulls and builds** — the Docker daemon downloads base images and

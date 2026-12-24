@@ -375,6 +375,12 @@ cd /tmp/exam/q15
 docker build -t optimized-app:latest .
 ```
 
+> **Offline mode:** there is no npm registry access. The sample Dockerfile
+> supplied offline omits the `RUN npm install` lines; keep the optimized
+> Dockerfile free of network installs (do not add `npm install`) and build
+> from the bundled `node:14` / `node:14-alpine` images with
+> `docker build --pull=false -t optimized-app:latest .`.
+
 ## Question 16: Docker Content Trust
 
 **Task**: Configure and use Docker Content Trust for image signing.

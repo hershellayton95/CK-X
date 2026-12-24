@@ -10,6 +10,9 @@ exec >> /proc/1/fd/1 2>&1
 if [ -f /etc/ckx-proxy-env ]; then
     . /etc/ckx-proxy-env
 fi
+if [ -f /etc/ckx-offline-env ]; then
+    . /etc/ckx-offline-env
+fi
 
 NUM_WORKERS=${1:-0}  # Default to 1 worker if not provided
 CLUSTER_NAME=${2:-cluster}
@@ -113,6 +116,58 @@ if [ -n "${HTTP_PROXY:-}${HTTPS_PROXY:-}${http_proxy:-}${https_proxy:-}" ]; then
     append_node_env NO_PROXY "$node_no_proxy"
 fi
 
+# Offline mode: point containerd's registry mirrors at the local bundle
+# registry. Docker Hub uses the regular mirror path; other registries keep
+# their upstream host prefix so the registry storage paths match the export.
+REGISTRY_CONFIG_YAML=""
+if [ "${CKX_OFFLINE:-}" = "true" ]; then
+    OFFLINE_REGISTRY_ADDR="${CKX_OFFLINE_REGISTRY:-offline-registry:5000}"
+    OFFLINE_REGISTRY_HOST="${OFFLINE_REGISTRY_ADDR%%:*}"
+    OFFLINE_REGISTRY_PORT="${OFFLINE_REGISTRY_ADDR##*:}"
+    [ "$OFFLINE_REGISTRY_PORT" = "$OFFLINE_REGISTRY_ADDR" ] && OFFLINE_REGISTRY_PORT=5000
+    OFFLINE_REGISTRY_IP=$(getent hosts "$OFFLINE_REGISTRY_HOST" 2>/dev/null | awk '{print $1; exit}')
+    if [ -z "$OFFLINE_REGISTRY_IP" ]; then
+        echo "$(date '+%Y-%m-%d %H:%M:%S') | ERROR: cannot resolve offline registry '$OFFLINE_REGISTRY_HOST'"
+        exit 1
+    fi
+    OFFLINE_REGISTRY_ENDPOINT="http://${OFFLINE_REGISTRY_IP}:${OFFLINE_REGISTRY_PORT}"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | Offline registry mirror: $OFFLINE_REGISTRY_ENDPOINT"
+    REGISTRY_CONFIG_YAML=$(cat <<EOF
+registries:
+  config: |
+    mirrors:
+      docker.io:
+        endpoint:
+          - $OFFLINE_REGISTRY_ENDPOINT
+      quay.io:
+        endpoint:
+          - $OFFLINE_REGISTRY_ENDPOINT
+        rewrite:
+          "^(.+)\$": "quay.io/\$1"
+      ghcr.io:
+        endpoint:
+          - $OFFLINE_REGISTRY_ENDPOINT
+        rewrite:
+          "^(.+)\$": "ghcr.io/\$1"
+      gcr.io:
+        endpoint:
+          - $OFFLINE_REGISTRY_ENDPOINT
+        rewrite:
+          "^(.+)\$": "gcr.io/\$1"
+      k8s.gcr.io:
+        endpoint:
+          - $OFFLINE_REGISTRY_ENDPOINT
+        rewrite:
+          "^(.+)\$": "k8s.gcr.io/\$1"
+      registry.k8s.io:
+        endpoint:
+          - $OFFLINE_REGISTRY_ENDPOINT
+        rewrite:
+          "^(.+)\$": "registry.k8s.io/\$1"
+EOF
+)
+fi
+
 # Generate K3d config
 cat <<EOF > /tmp/k3d-config.yaml
 apiVersion: k3d.io/v1alpha5
@@ -136,6 +191,7 @@ ports:
   - port: 30080:30080
     nodeFilters:
       - server:0
+$REGISTRY_CONFIG_YAML
 options:
   k3s:
     extraArgs:

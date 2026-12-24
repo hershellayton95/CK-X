@@ -32,6 +32,22 @@ mkdir -p /etc/profile.d
 printf 'if [ -f /etc/ckx-proxy-env ]; then . /etc/ckx-proxy-env; fi\n' > /etc/profile.d/ckx-proxy.sh
 chmod 644 /etc/profile.d/ckx-proxy.sh
 
+# Offline mode settings are needed by env-setup/env-cleanup over SSH, which do
+# not inherit the container environment.
+offline_env_file=/etc/ckx-offline-env
+if [ "${CKX_OFFLINE:-}" = "true" ]; then
+    {
+        printf 'export CKX_OFFLINE=%s\n' "$(single_quote "true")"
+        printf 'export CKX_OFFLINE_DIR=%s\n' "$(single_quote "${CKX_OFFLINE_DIR:-/opt/ckx-offline}")"
+        printf 'export CKX_OFFLINE_REGISTRY=%s\n' "$(single_quote "${CKX_OFFLINE_REGISTRY:-offline-registry:5000}")"
+    } > "$offline_env_file"
+else
+    : > "$offline_env_file"
+fi
+chmod 644 "$offline_env_file"
+printf 'if [ -f /etc/ckx-offline-env ]; then . /etc/ckx-offline-env; fi\n' > /etc/profile.d/ckx-offline.sh
+chmod 644 /etc/profile.d/ckx-offline.sh
+
 # Execute current entrypoint script
 if [ -f /usr/local/bin/startup.sh ]; then
     sh /usr/local/bin/startup.sh &
@@ -73,6 +89,25 @@ if [ -d /opt/ckx-images ]; then
             echo "$(date '+%Y-%m-%d %H:%M:%S') | [WARN] Could not load $archive"
         fi
     done
+fi
+
+# Offline bundle: load the cluster and workload image archives mounted from
+# the bundle. k3s pulls workload/system images from the local offline registry;
+# the cluster images are also loaded locally so k3d never contacts the network.
+if [ "${CKX_OFFLINE:-}" = "true" ]; then
+    OFFLINE_IMAGES="${CKX_OFFLINE_DIR:-/opt/ckx-offline}/images"
+    if [ -d "$OFFLINE_IMAGES" ]; then
+        echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] Loading offline bundle images from $OFFLINE_IMAGES"
+        for name in cluster workloads; do
+            archive="$OFFLINE_IMAGES/${name}-images.tar"
+            [ -f "$archive" ] || continue
+            if docker load -i "$archive" > /dev/null 2>&1; then
+                echo "$(date '+%Y-%m-%d %H:%M:%S') | [SUCCESS] Loaded $(basename "$archive")"
+            else
+                echo "$(date '+%Y-%m-%d %H:%M:%S') | [ERROR] Could not load $archive"
+            fi
+        done
+    fi
 fi
 
 #pull kindest/node image

@@ -93,6 +93,12 @@ cat > /tmp/exam/q15/logs/app.log << EOF
 Sample log entry that should be excluded from the image
 EOF
 
+# Offline mode has no npm registry access, so the sample Dockerfile must not
+# require network installs during a candidate's optimization build.
+if [ "${CKX_OFFLINE:-}" = "true" ]; then
+    sed -i '/^RUN npm install/d' /tmp/exam/q15/Dockerfile
+fi
+
 # Remove any existing image
 docker rmi optimized-app:latest &> /dev/null
 

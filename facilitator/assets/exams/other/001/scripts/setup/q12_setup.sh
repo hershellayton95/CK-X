@@ -20,6 +20,12 @@ ENV NODE_ENV=production \
 EXPOSE 3000
 CMD ["node", "index.js"]
 EOF
+
+    # Offline bundle has no npm registry access; the image-analysis exercise
+    # only needs the image metadata, so skip dependency installation offline.
+    if [ "${CKX_OFFLINE:-}" = "true" ]; then
+        sed -i '/^RUN npm install$/d' /tmp/exam/q12/webapp/Dockerfile
+    fi
     
     # Create a package.json
     cat > /tmp/exam/q12/webapp/package.json << EOF

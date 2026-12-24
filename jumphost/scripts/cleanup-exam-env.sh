@@ -9,6 +9,9 @@ fi
 if [ -f /etc/ckx-proxy-env ]; then
   . /etc/ckx-proxy-env
 fi
+if [ -f /etc/ckx-offline-env ]; then
+  . /etc/ckx-offline-env
+fi
 
 CLUSTER_NAME=${CLUSTER_NAME:-cluster}
 
