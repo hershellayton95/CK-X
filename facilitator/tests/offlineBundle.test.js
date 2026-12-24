@@ -31,6 +31,13 @@ test('offline-bundle verify accepts a complete fixture and rejects tampering or 
     const missing = verify(bundle);
     assert.notEqual(missing.status, 0);
     assert.match(missing.stderr, /missing required path/i);
+
+    fs.writeFileSync(path.join(bundle, 'helm/charts/nginx-25.2.22.tgz'), 'fixture helm/charts/nginx-25.2.22.tgz\n');
+    writeChecksums(bundle);
+    fs.rmSync(path.join(bundle, 'docs-site/docs/home/index.html'));
+    const missingDocs = verify(bundle);
+    assert.notEqual(missingDocs.status, 0);
+    assert.match(missingDocs.stderr, /missing required path.*docs-site\/docs\/home\/index\.html/i);
   } finally {
     fs.rmSync(bundle, { recursive: true, force: true });
   }
@@ -94,6 +101,7 @@ test('offline-bundle help documents export/import/verify', () => {
   assert.match(result.stdout, /verify --bundle/);
   assert.match(result.stdout, /--skip-pull/);
   assert.match(result.stdout, /--charts-dir/);
+  assert.match(result.stdout, /--docs-dir/);
 });
 
 test('offline shell scripts and wrappers pass bash syntax checks', () => {
@@ -171,6 +179,18 @@ test('offline runtime wiring uses bundle registry, charts, and manifests', () =>
   const bundleScript = fs.readFileSync(path.join(ROOT, 'scripts/offline-bundle.sh'), 'utf8');
   assert.match(bundleScript, /manifests\/\*\.yaml/);
   assert.match(bundleScript, /fluentd:latest/);
+  assert.match(bundleScript, /prepare_docs_site/);
+  assert.match(bundleScript, /docs\/home\/index\.html/);
+  assert.match(bundleScript, /mirror-kubernetes-docs\.py/);
+
+  const mirrorScript = fs.readFileSync(path.join(ROOT, 'scripts/offline/mirror-kubernetes-docs.py'), 'utf8');
+  assert.match(mirrorScript, /jquery-3\.7\.1\.min\.js/);
+  assert.match(mirrorScript, /JQUERY_SHA512/);
+  assert.match(mirrorScript, /katex@0\.16\.10/);
+  assert.match(mirrorScript, /mermaid@9\.3\.0/);
+  assert.match(mirrorScript, /iframe-resizer\/4\.3\.9/);
+  assert.match(mirrorScript, /googletagmanager/);
+  assert.match(mirrorScript, /sitemap\.xml/);
 
   const ps = fs.readFileSync(path.join(ROOT, 'scripts/install.ps1'), 'utf8');
   assert.match(ps, /offline/i);

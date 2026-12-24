@@ -82,6 +82,8 @@ test('root offline compose adds a read-only internal registry and never pulls', 
   for (const service of ['remote-desktop', 'webapp', 'remote-terminal', 'jumphost', 'k8s-api-server', 'facilitator']) {
     assert.match(serviceBlock(compose, service), /HTTP_PROXY: ""|offline-proxy-clear/, `${service} should clear proxies`);
   }
+  assert.match(serviceBlock(compose, 'webapp'), /CKX_DOCS_URL: \/docs-site\/docs\/home\//);
+  assert.match(serviceBlock(compose, 'nginx'), /docs-site:\/opt\/ckx-offline\/docs-site:ro/);
   assert.match(compose, /ckx-offline-registry:\n    name: ckx-offline-registry/);
 });
 
@@ -115,4 +117,25 @@ test('documents and env example cover offline mode', () => {
   assert.match(read('README.md'), /docs\/offline\.md/);
   assert.match(read('docs/proxy.md'), /docs\/offline\.md|offline\.md/);
   assert.match(read('docs/multisession.md'), /offline\.md/);
+});
+
+test('offline documentation snapshot is served locally and wired into the exam UI', () => {
+  const nginxConf = read('nginx/default.conf');
+  assert.match(nginxConf, /location = \/docs-site/);
+  assert.match(nginxConf, /alias \/opt\/ckx-offline\/docs-site\//);
+
+  const routes = read('app/services/route-service.js');
+  assert.match(routes, /\/api\/ui-config/);
+  assert.match(routes, /CKX_DOCS_URL/);
+  assert.match(routes, /https:\/\/kubernetes\.io\/docs\/home\//);
+
+  const examHtml = read('app/public/exam.html');
+  assert.match(examHtml, /id="kubernetesDocsLink"/);
+  assert.match(examHtml, /https:\/\/kubernetes\.io\/docs\/home\//);
+
+  const examJs = read('app/public/js/exam.js');
+  assert.match(examJs, /api\/ui-config/);
+  assert.match(examJs, /Kubernetes Documentation \(Offline\)/);
+
+  assert.match(read('docs/offline.md'), /docs-site/);
 });

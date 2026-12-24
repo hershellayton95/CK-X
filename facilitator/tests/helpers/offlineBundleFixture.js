@@ -22,6 +22,7 @@ function requiredFiles() {
     'manifests/gateway-api-v0.8.0-standard-install.yaml',
     'manifests/gateway-api-v1.2.1-standard-install.yaml',
     'manifests/docker-nginx-1.21.0-manifest.json',
+    'docs-site/docs/home/index.html',
     'bin/helm',
     'bin/docker',
     'bin/docker-compose-linux-x86_64',
@@ -60,9 +61,15 @@ function createBundleFixture() {
     if (rel === 'manifest.json') {
       fs.writeFileSync(file, JSON.stringify({
         formatVersion: 1,
-        ckxVersion: '1.1.7-test',
+        ckxVersion: '1.1.8-test',
         registry: 'ghcr.io/hershellayton95',
-        architecture: 'linux/amd64'
+        architecture: 'linux/amd64',
+        docs: {
+          source: 'https://kubernetes.io/docs/',
+          entry: 'docs-site/docs/home/index.html',
+          url: '/docs-site/docs/home/',
+          pages: 1
+        }
       }, null, 2) + '\n');
     } else if (rel === 'manifests/docker-nginx-1.21.0-manifest.json') {
       fs.writeFileSync(file, JSON.stringify({ name: 'nginx:1.21.0', manifests: [] }, null, 2) + '\n');

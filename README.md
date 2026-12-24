@@ -42,7 +42,7 @@ curl -fsSL https://raw.githubusercontent.com/hershellayton95/CK-X/master/scripts
 irm  https://raw.githubusercontent.com/hershellayton95/CK-X/master/scripts/install.ps1 | iex
 ```
 
-The installer prompts for the container image version: `latest` (latest published release), `dev` (latest `master` build), or a specific tag such as `1.1.7`. For unattended Linux/macOS installs, pass `--version <tag>` through `bash -s --` (for example `... | bash -s -- --version dev`); on Windows set `$env:CKX_VERSION = "dev"` first.
+The installer prompts for the container image version: `latest` (latest published release), `dev` (latest `master` build), or a specific tag such as `1.1.8`. For unattended Linux/macOS installs, pass `--version <tag>` through `bash -s --` (for example `... | bash -s -- --version dev`); on Windows set `$env:CKX_VERSION = "dev"` first.
 
 If the host reaches the internet only through an HTTP proxy, see
 [docs/proxy.md](docs/proxy.md). The installer accepts `--proxy <url>` (or
@@ -56,15 +56,16 @@ it to the offline host, then install without any network access:
 
 ```bash
 # On the connected host (matching CK-X checkout)
-bash scripts/offline-bundle.sh export --output /srv/ckx-offline-1.1.7 --version 1.1.7
+bash scripts/offline-bundle.sh export --output /srv/ckx-offline-1.1.8 --version 1.1.8
 
 # On the air-gapped host
-bash scripts/install.sh --offline --bundle /srv/ckx-offline-1.1.7
+bash scripts/install.sh --offline --bundle /srv/ckx-offline-1.1.8
 ```
 
-Offline mode vendors browser assets, preloads host/cluster/jumphost/workload
-images and a read-only local registry, caches manifests and Helm charts, and
-uses offline Compose overrides with `--no-build --pull never`. See
+Offline mode vendors browser assets, bundles a static Kubernetes documentation
+snapshot served locally, preloads host/cluster/jumphost/workload images and a
+read-only local registry, caches manifests and Helm charts, and uses offline
+Compose overrides with `--no-build --pull never`. See
 [docs/offline.md](docs/offline.md) for bundle contents, export options,
 manual Compose usage, updates, and troubleshooting.
 
@@ -86,7 +87,7 @@ already ran it. For an offline bundle, pass `--offline --bundle <dir>` (see
 
 ```bash
 ./compose-deploy.sh
-./compose-deploy.sh --offline --bundle /srv/ckx-offline-1.1.7
+./compose-deploy.sh --offline --bundle /srv/ckx-offline-1.1.8
 ```
 
 Manual equivalent:

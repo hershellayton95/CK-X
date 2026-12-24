@@ -88,7 +88,27 @@ document.addEventListener('DOMContentLoaded', function() {
     // Add event listener for page unload to clean up resources
     window.addEventListener('beforeunload', cleanupResources);
     
+    // Point documentation links at the local snapshot when CK-X runs offline.
+    function configureDocumentationLink() {
+        const docsLink = document.getElementById('kubernetesDocsLink');
+        if (!docsLink) return;
+
+        fetch('/api/ui-config')
+            .then(response => response.ok ? response.json() : null)
+            .then(config => {
+                if (!config || !config.docsUrl) return;
+                docsLink.href = config.docsUrl;
+                if (config.offline) {
+                    docsLink.textContent = 'Kubernetes Documentation (Offline)';
+                }
+            })
+            .catch(error => {
+                console.warn('Could not load UI configuration:', error);
+            });
+    }
+
     // Initialize by fetching questions
+    configureDocumentationLink();
     fetchExamQuestions();
     startSessionHeartbeat();
     

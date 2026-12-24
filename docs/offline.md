@@ -2,9 +2,10 @@
 
 CK-X can run on an air-gapped Linux host from a self-contained **offline
 bundle**: preloaded Docker images, a read-only local registry, cached
-Kubernetes manifests, Helm chart indexes and charts, vendored browser assets,
-and offline Compose overrides. In offline mode CK-X performs no image builds,
-no registry pulls, and no CDN or package downloads.
+Kubernetes manifests, Helm chart indexes and charts, a static Kubernetes
+documentation snapshot, vendored browser assets, and offline Compose overrides.
+In offline mode CK-X performs no image builds, no registry pulls, and no CDN or
+package downloads.
 
 > **Scope:** offline bundles target **Linux/amd64** hosts whose architecture
 > matches the published CK-X images. The PowerShell installer rejects offline
@@ -27,6 +28,10 @@ no registry pulls, and no CDN or package downloads.
     gateway-api-v0.8.0-standard-install.yaml
     gateway-api-v1.2.1-standard-install.yaml
     docker-nginx-1.21.0-manifest.json
+  docs-site/                            # static kubernetes.io/docs snapshot
+    docs/home/index.html
+    docs/...                            # linked documentation pages
+    scss/ js/ images/ icons/ ...        # page assets
   helm/
     index.yaml                          # Bitnami index (nginx, redis)
     jetstack-index.yaml                 # JetStack index (cert-manager)
@@ -47,28 +52,29 @@ no registry pulls, and no CDN or package downloads.
 ```
 
 The bundle layout is consumed read-only at `/opt/ckx-offline` inside the
-facilitator, jumphost, and k8s-api-server containers. Keep the **absolute host
-path** of the bundle in place while CK-X runs: the root Compose override bind
-mounts the bundle and the local registry serves directly from
-`registry/`.
+facilitator, jumphost, and k8s-api-server containers; nginx mounts `docs-site/`
+read-only under `/opt/ckx-offline/docs-site` to serve the documentation
+snapshot at `/docs-site/`. Keep the **absolute host path** of the bundle in
+place while CK-X runs: the root Compose override bind mounts the bundle and the
+local registry serves directly from `registry/`.
 
 ## Build a bundle (connected host)
 
 Requirements on the export host:
 
 - Linux/amd64 with Docker Engine and the Compose v2 plugin
-- `bash`, `curl`, `sha256sum`, `tar`
+- `bash`, `curl`, `sha256sum`, `tar`, `python3`
 - Helm 3 (or `curl` access to download Helm into a temporary directory)
-- outbound access to GHCR, Docker Hub, Quay, GitHub releases, and the chart
-  repositories, or a local mirror/cache
+- outbound access to GHCR, Docker Hub, Quay, GitHub releases, the chart
+  repositories, and `kubernetes.io` (or a local mirror/cache)
 
 From a checkout of the matching CK-X revision:
 
 ```bash
 # Export the version you intend to run. The default version is `latest`.
 bash scripts/offline-bundle.sh export \
-  --output /srv/ckx-offline-1.1.7 \
-  --version 1.1.7 \
+  --output /srv/ckx-offline-1.1.8 \
+  --version 1.1.8 \
   --registry ghcr.io/hershellayton95
 ```
 
@@ -80,6 +86,7 @@ Options:
 | `--version <tag>` | CK-X image tag to bundle (default `latest`). |
 | `--registry <prefix>` | Image registry/namespace prefix (default `ghcr.io/hershellayton95`). Stored in `manifest.json`. |
 | `--charts-dir <dir>` | Reuse already-downloaded chart `.tgz` files instead of fetching them. |
+| `--docs-dir <dir>` | Reuse an already-mirrored `kubernetes.io` documentation root (must contain `docs/home/index.html`) instead of downloading it. |
 | `--skip-pull` | Do not pull images; verify every required image is already in the local Docker daemon and export it. Useful after pre-pulling through a mirror or when Docker Hub rate-limits anonymous pulls. |
 
 Export details:
@@ -103,13 +110,23 @@ Export details:
 - If Docker Hub returns `toomanyrequests`, authenticate `docker login` on the
   export host or wait for the rate-limit window, then rerun. Alternatively
   pre-pull with your own mirror/credentials and export with `--skip-pull`.
+- The Kubernetes documentation snapshot is a mirror of the English `/docs/`
+  pages listed in `https://kubernetes.io/en/sitemap.xml` plus their local
+  assets (`scss/`, `js/`, images, icons, fonts, and referenced example files).
+  A Python helper handles concurrent downloads, rewrites internal links to
+  `/docs-site/...`, vendors pinned browser dependencies under
+  `assets/vendor/` (jQuery, KaTeX, Mermaid, iframe-resizer), and strips
+  analytics script tags so pages make no external CDN requests. It also mirrors
+  the English Pagefind index so the docs search box works offline with results
+  filtered to `/docs/` pages, and `manifest.json` records the entry URL and
+  page count.
 - `manifest.json` records `ckxVersion` and `registry`; the offline installer
   reads both to write `.env` and validate `--version`.
 
 Verify a bundle (and after copying it to the air-gapped host):
 
 ```bash
-bash scripts/offline-bundle.sh verify --bundle /srv/ckx-offline-1.1.7
+bash scripts/offline-bundle.sh verify --bundle /srv/ckx-offline-1.1.8
 ```
 
 `verify` checks required paths, executable wrapper binaries, and
@@ -126,7 +143,7 @@ Compose files) to the air-gapped host, then run:
 
 ```bash
 # From the CK-X checkout
-bash scripts/install.sh --offline --bundle /srv/ckx-offline-1.1.7
+bash scripts/install.sh --offline --bundle /srv/ckx-offline-1.1.8
 ```
 
 What the installer does in offline mode:
@@ -150,10 +167,10 @@ The equivalent manual deployment from a checkout is:
 ```bash
 bash scripts/preflight.sh
 export CKX_OFFLINE=true
-export CKX_OFFLINE_HOST_DIR=$(cd /srv/ckx-offline-1.1.7 && pwd)
+export CKX_OFFLINE_HOST_DIR=$(cd /srv/ckx-offline-1.1.8 && pwd)
 export CKX_OFFLINE_REGISTRY=offline-registry:5000
 export CKX_REGISTRY=ghcr.io/hershellayton95
-export SESSION_IMAGE_TAG=1.1.7
+export SESSION_IMAGE_TAG=1.1.8
 docker load -i "$CKX_OFFLINE_HOST_DIR/images/host-images.tar"
 docker compose -f docker-compose.yaml -f docker-compose.offline.yaml \
   up -d --wait --no-build --pull never
@@ -163,7 +180,7 @@ Or use the deploy helper, which runs preflight, verifies the bundle, clears
 proxy environment variables, loads host images, and skips `build`/`pull`:
 
 ```bash
-./compose-deploy.sh --offline --bundle /srv/ckx-offline-1.1.7
+./compose-deploy.sh --offline --bundle /srv/ckx-offline-1.1.8
 ```
 
 `bash scripts/preflight.sh` in offline mode additionally checks that
@@ -178,7 +195,8 @@ and warns on non-`Linux/amd64` hosts and residual HTTP(S) proxy variables.
     joins the `ckx-offline-registry` network. It exposes an internal alias
     `offline-registry`.
   - Mounts the bundle read-only at `/opt/ckx-offline` in `facilitator`,
-    `jumphost`, and `k8s-api-server`.
+    `jumphost`, and `k8s-api-server`; mounts `docs-site/` into `nginx` and sets
+    `CKX_DOCS_URL=/docs-site/docs/home/` on `webapp`.
   - Clears proxy variables on services and sets `pull_policy: never`.
   - Keeps the registry off candidate-facing networks; only the facilitator,
     jumphost, and cluster host attach to it.
@@ -189,6 +207,19 @@ and warns on non-`Linux/amd64` hosts and residual HTTP(S) proxy variables.
     `ckx-offline-registry` network.
   - Sets `pull_policy: never`, clears proxies, and makes the facilitator start
     session stacks with `--no-build --pull never`.
+- **Documentation**
+  - `nginx` serves the static snapshot at `/docs-site/` from the mounted
+    `docs-site/` directory (`/docs-site` redirects to `/docs-site/docs/home/`).
+  - The webapp exposes `/api/ui-config`; on the exam page the **Kubernetes
+    Documentation** link switches to `/docs-site/docs/home/` and is labelled
+    `Kubernetes Documentation (Offline)` when `CKX_OFFLINE=true`. Online
+    deployments keep the upstream `https://kubernetes.io/docs/home/` link.
+  - The in-page search box is rewritten to the local `/docs-site/search/`
+    page and runs against the bundled English Pagefind index; search results
+    are restricted to documentation pages.
+  - External links inside the snapshot (for example GitHub "edit this page"
+    links) and the separate Linux Foundation **Exam Instructions** link remain
+    external; all Kubernetes documentation navigation and assets are local.
 - **Jumphost**
   - Configures its Docker daemon mirror to
     `http://<offline-registry-ip>:5000` (and adds it to
@@ -264,7 +295,7 @@ An offline host cannot pull new images. To update:
    new bundle with the new tag:
    ```bash
    bash scripts/offline-bundle.sh export \
-     --output /srv/ckx-offline-1.1.7 --version 1.1.7
+     --output /srv/ckx-offline-1.1.8 --version 1.1.8
    ```
 2. Copy the new bundle to the offline host and verify it.
 3. Stop the old stack from its project directory:
@@ -304,6 +335,7 @@ bind-mounted read-only.
 | k3s pods stuck `ImagePullBackOff` | Check the generated `/tmp/k3d-config.yaml` on k8s-api-server has `registries.config`; confirm the offline registry IP resolves from the k8s-api-server container and contains the repository (`<bundle>/registry/docker/registry/v2/repositories/...`). |
 | Helm reports repository not found | Run `helm repo list` and re-add the bundled repo (`helm repo add bitnami https://charts.bitnami.com/bitnami`); the wrapper synthesizes it offline. |
 | Desktop page references external CDN | Verify the browser is served by the built webapp image containing `app/public/vendor/`; all `cdn.*` references in the HTML are local `/vendor/...` paths. |
+| **Kubernetes Documentation** opens an unreachable site | Confirm the bundle contains `docs-site/docs/home/index.html`, the offline `nginx` container mounts `docs-site/`, and `GET /docs-site/docs/home/` returns `200`. `--docs-dir` can reuse a local mirror when re-exporting. |
 | Export fails with `toomanyrequests` | Authenticate with `docker login` or use `--skip-pull` after pre-pulling/mirroring, then re-export. |
 | Export fails on chart download | Pass `--charts-dir <dir>` with the four `.tgz` files, or retry when the chart repositories are reachable. |
 

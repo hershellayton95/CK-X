@@ -49,6 +49,16 @@ class RouteService {
             res.status(200).json({ status: 'ok', message: 'Service is healthy' });
         });
 
+        // Browser UI configuration. Offline deployments point documentation
+        // links at the static docs snapshot served by nginx; online deployments
+        // keep the upstream Kubernetes documentation URL.
+        app.get('/api/ui-config', (req, res) => {
+            res.json({
+                offline: process.env.CKX_OFFLINE === 'true',
+                docsUrl: process.env.CKX_DOCS_URL || 'https://kubernetes.io/docs/home/'
+            });
+        });
+
         // Catch-all route to serve index.html for any other requests
         app.get('*', (req, res) => {
             // Special handling for exam page

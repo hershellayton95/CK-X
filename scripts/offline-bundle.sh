@@ -4,15 +4,16 @@
 # Usage:
 #   scripts/offline-bundle.sh export --output <dir> [--version <tag>]
 #                                    [--registry <prefix>] [--charts-dir <dir>]
-#                                    [--skip-pull]
+#                                    [--docs-dir <dir>] [--skip-pull]
 #   scripts/offline-bundle.sh import --bundle <dir> [--set host|cluster|jumphost|workloads]... [--all]
 #   scripts/offline-bundle.sh verify --bundle <dir>
 #
 # An offline bundle contains the CK-X host images, cluster images, jumphost and
 # workload images, pre-populated registry storage, cached Helm charts and
-# repository indexes, cached Kubernetes manifests, offline Helm wrapper, legacy
-# docker-compose binary, and compose files. Build it on an internet-connected
-# Linux/amd64 host, copy the directory to the air-gapped host, then install with:
+# repository indexes, cached Kubernetes manifests, a static Kubernetes docs
+# snapshot, offline Helm wrapper, legacy docker-compose binary, and compose files.
+# Build it on an internet-connected Linux/amd64 host, copy the directory to the
+# air-gapped host, then install with:
 #   scripts/install.sh --offline --bundle <dir>
 set -euo pipefail
 
@@ -30,7 +31,7 @@ warn() { echo -e "${YELLOW}[warn]${NC} $*" >&2; }
 die() { echo -e "${RED}[fail]${NC} $*" >&2; exit 1; }
 
 usage() {
-  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 HOST_IMAGES=()
@@ -38,6 +39,7 @@ CLUSTER_IMAGES=()
 JUMPHOST_IMAGES=()
 WORKLOAD_IMAGES=()
 TMP_DIRS=()
+DOCS_PAGE_COUNT=0
 
 cleanup() {
   for d in "${TMP_DIRS[@]:-}"; do
@@ -254,8 +256,30 @@ build_index() {
   rm -rf "$tmp"
 }
 
+prepare_docs_site() {
+  local docs_dir=$1 dest=$2
+  mkdir -p "$dest"
+  if [ -n "$docs_dir" ]; then
+    [ -d "$docs_dir" ] || die "--docs-dir not found: $docs_dir"
+    [ -f "$docs_dir/docs/home/index.html" ] \
+      || die "--docs-dir must contain a mirrored kubernetes.io docs root (missing docs/home/index.html)"
+    cp -a "$docs_dir/." "$dest/"
+    ok "Copied cached Kubernetes documentation from $docs_dir"
+  else
+    command -v python3 >/dev/null 2>&1 \
+      || die "python3 is required to mirror Kubernetes documentation (or pass --docs-dir <dir>)"
+    info "Mirroring English Kubernetes documentation from kubernetes.io"
+    python3 "$ROOT_DIR/scripts/offline/mirror-kubernetes-docs.py" --output "$dest"
+    [ -f "$dest/docs/home/index.html" ] || die "Failed to mirror Kubernetes documentation"
+    ok "Mirrored Kubernetes documentation"
+  fi
+  DOCS_PAGE_COUNT=$(find "$dest/docs" -type f -name '*.html' | wc -l | tr -d ' ')
+  [ "$DOCS_PAGE_COUNT" -gt 0 ] || die "Documentation snapshot contains no HTML pages"
+  ok "Cached ${DOCS_PAGE_COUNT} Kubernetes documentation pages"
+}
+
 export_bundle() {
-  local output='' version="$DEFAULT_TAG" registry="$DEFAULT_REGISTRY" charts_dir='' skip_pull=0
+  local output='' version="$DEFAULT_TAG" registry="$DEFAULT_REGISTRY" charts_dir='' docs_dir='' skip_pull=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --output|-o) [ $# -ge 2 ] || die "--output requires a directory"; output=$2; shift 2 ;;
@@ -266,6 +290,8 @@ export_bundle() {
       --registry=*) registry=${1#*=}; shift ;;
       --charts-dir) [ $# -ge 2 ] || die "--charts-dir requires a directory"; charts_dir=$2; shift 2 ;;
       --charts-dir=*) charts_dir=${1#*=}; shift ;;
+      --docs-dir) [ $# -ge 2 ] || die "--docs-dir requires a directory"; docs_dir=$2; shift 2 ;;
+      --docs-dir=*) docs_dir=${1#*=}; shift ;;
       --skip-pull) skip_pull=1; shift ;;
       -h|--help) usage; exit 0 ;;
       *) die "Unknown export option: $1" ;;
@@ -284,6 +310,7 @@ export_bundle() {
   fi
   info "Writing offline bundle to $out"
   mkdir -p "$out"/{images,manifests,helm/charts,bin,compose,registry}
+  [ -z "$docs_dir" ] || [ -d "$docs_dir" ] || die "--docs-dir not found: $docs_dir"
   local tmp_root
   tmp_root=$(mktemp -d)
   TMP_DIRS+=("$tmp_root")
@@ -342,6 +369,9 @@ export_bundle() {
   cp "$ROOT_DIR/docker-compose.offline.yaml" "$out/compose/docker-compose.offline.yaml"
   cp "$ROOT_DIR/facilitator/docker-compose.session.yaml" "$out/compose/docker-compose.session.yaml"
   cp "$ROOT_DIR/facilitator/docker-compose.session.offline.yaml" "$out/compose/docker-compose.session.offline.yaml"
+
+  info "Preparing offline Kubernetes documentation"
+  prepare_docs_site "$docs_dir" "$out/docs-site"
 
   prepare_image_lists "$version" "$registry"
 
@@ -486,7 +516,13 @@ export_bundle() {
     "gateway-api-v0.8.0-standard-install.yaml",
     "gateway-api-v1.2.1-standard-install.yaml",
     "docker-nginx-1.21.0-manifest.json"
-  ]
+  ],
+  "docs": {
+    "source": "https://kubernetes.io/docs/",
+    "entry": "docs-site/docs/home/index.html",
+    "url": "/docs-site/docs/home/",
+    "pages": ${DOCS_PAGE_COUNT}
+  }
 }
 EOF
 )
@@ -517,6 +553,7 @@ verify_bundle() {
     manifests/gateway-api-v0.8.0-standard-install.yaml
     manifests/gateway-api-v1.2.1-standard-install.yaml
     manifests/docker-nginx-1.21.0-manifest.json
+    docs-site/docs/home/index.html
     bin/helm
     bin/docker
     bin/docker-compose-linux-x86_64
@@ -531,6 +568,8 @@ verify_bundle() {
   for rel in "${required[@]}"; do
     [ -e "$bundle/$rel" ] || die "Bundle is missing required path: $rel"
   done
+  [ -s "$bundle/docs-site/docs/home/index.html" ] \
+    || die "Documentation snapshot entry page is empty: docs-site/docs/home/index.html"
   for rel in bin/helm bin/docker bin/docker-compose-linux-x86_64; do
     [ -x "$bundle/$rel" ] || die "Bundle binary is not executable: $rel"
   done

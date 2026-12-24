@@ -59,9 +59,14 @@ services:
       no_proxy: ""
   webapp:
     pull_policy: never
-    environment: *offline-proxy-clear
+    environment:
+      <<: *offline-proxy-clear
+      CKX_OFFLINE: "true"
+      CKX_DOCS_URL: /docs-site/docs/home/
   nginx:
     pull_policy: never
+    volumes:
+      - ${CKX_OFFLINE_HOST_DIR:?CKX_OFFLINE_HOST_DIR must be the absolute path to the offline bundle}/docs-site:/opt/ckx-offline/docs-site:ro
   remote-terminal:
     pull_policy: never
     environment: *offline-proxy-clear
