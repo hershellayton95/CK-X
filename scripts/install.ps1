@@ -5,8 +5,19 @@ param(
     [string]$Version = $env:CKX_VERSION,
     [string]$HttpProxy = $env:HTTP_PROXY,
     [string]$HttpsProxy = $env:HTTPS_PROXY,
-    [string]$NoProxy = $env:CKX_NO_PROXY
+    [string]$NoProxy = $env:CKX_NO_PROXY,
+    [switch]$Offline,
+    [string]$Bundle = $env:CKX_OFFLINE_BUNDLE
 )
+
+if ($Offline -or -not [string]::IsNullOrWhiteSpace($Bundle) -or
+    $env:CKX_OFFLINE -eq "true" -or -not [string]::IsNullOrWhiteSpace($env:CKX_OFFLINE_BUNDLE)) {
+    Write-Host "Offline mode is supported on Linux hosts (including WSL) only." -ForegroundColor Red
+    Write-Host "Copy the offline bundle to the Linux/WSL host and run:" -ForegroundColor Yellow
+    Write-Host "  bash scripts/install.sh --offline --bundle <bundle-dir>" -ForegroundColor Cyan
+    Write-Host "See docs/offline.md for bundle export and deployment instructions." -ForegroundColor Cyan
+    exit 1
+}
 
 try {
     # Color definitions for output

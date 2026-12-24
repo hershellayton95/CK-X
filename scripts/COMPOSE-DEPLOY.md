@@ -75,6 +75,15 @@ For unattended installs, use `bash -s -- --version dev` on Linux/macOS, or set
 
    The manual equivalent is `docker compose up -d --build --wait`.
 
+   For an air-gapped Linux/amd64 host, export an offline bundle on a connected
+   host and deploy from it with `--offline --bundle <dir>`; the helper verifies
+   the bundle, loads host images, and starts with `--no-build --pull never`
+   (see [docs/offline.md](../docs/offline.md)):
+
+   ```bash
+   ./compose-deploy.sh --offline --bundle /srv/ckx-offline-1.1.5
+   ```
+
 ### Via Script
 
 If you prefer to install manually or the quick install doesn't work:

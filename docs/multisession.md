@@ -217,6 +217,16 @@ relevant); passwords and cookies are never logged.
 
 ## Operations
 
+Offline deployments use the same multisession lifecycle. With
+`CKX_OFFLINE=true`, the facilitator applies
+`facilitator/docker-compose.session.offline.yaml` to each session stack,
+mounts the bundle read-only, attaches the session's `k8s-api-server` and
+`jumphost` to the internal `ckx-offline-registry` network, and starts each
+stack with `--no-build --pull never`. The root offline Compose file creates
+the read-only registry; keep the absolute bundle path in
+`CKX_OFFLINE_HOST_DIR` stable while sessions are running. See
+[offline.md](offline.md) for bundle export and install steps.
+
 Typical enablement:
 
 ```bash

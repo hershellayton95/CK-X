@@ -42,6 +42,15 @@ const config = {
     adminToken: process.env.ADMIN_TOKEN || process.env.INTERNAL_TOKEN || '',
     controlNetwork: process.env.SESSION_CONTROL_NETWORK || 'ckx-sessions'
   },
+
+  // Full offline mode: no builds, pulls, or remote asset downloads. Bundle is
+  // mounted read-only at /opt/ckx-offline inside the containers.
+  offline: {
+    enabled: process.env.CKX_OFFLINE === 'true',
+    dir: process.env.CKX_OFFLINE_DIR || '/opt/ckx-offline',
+    hostDir: process.env.CKX_OFFLINE_HOST_DIR || '',
+    registry: process.env.CKX_OFFLINE_REGISTRY || 'offline-registry:5000'
+  },
 };
 
 module.exports = config; 

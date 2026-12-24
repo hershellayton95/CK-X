@@ -1,0 +1,54 @@
+#!/bin/bash
+# Offline Docker CLI wrapper.
+#
+# Installed as /usr/local/bin/docker on offline jumphosts. Docker's
+# `manifest inspect` command talks to the upstream registry directly instead of
+# using the configured daemon registry mirrors, so serve the cached manifest
+# list for the manifest lab image from the offline bundle. Every other command
+# is delegated to the real Docker CLI.
+set -u
+
+OFFLINE_DIR="${CKX_OFFLINE_DIR:-/opt/ckx-offline}"
+DOCKER_REAL="${CKX_DOCKER_REAL:-}"
+if [ -z "$DOCKER_REAL" ]; then
+  for candidate in /usr/local/bin/docker.real /usr/bin/docker /usr/local/bin/docker; do
+    [ -x "$candidate" ] || continue
+    [ "$candidate" -ef "$0" ] && continue
+    if grep -q 'Offline Docker CLI wrapper' "$candidate" 2>/dev/null; then
+      continue
+    fi
+    DOCKER_REAL=$candidate
+    break
+  done
+fi
+if [ -z "$DOCKER_REAL" ] || [ ! -x "$DOCKER_REAL" ]; then
+  echo "offline docker wrapper: real docker binary not found" >&2
+  exit 1
+fi
+
+if [ "${1:-}" = "manifest" ] && [ "${2:-}" = "inspect" ]; then
+  ref=''
+  i=3
+  while [ $i -le $# ]; do
+    arg=${!i}
+    case "$arg" in
+      --*) ;;
+      *)
+        ref=$arg
+        break
+        ;;
+    esac
+    i=$((i + 1))
+  done
+  case "$ref" in
+    nginx:1.21.0|docker.io/nginx:1.21.0|docker.io/library/nginx:1.21.0|library/nginx:1.21.0)
+      cached="$OFFLINE_DIR/manifests/docker-nginx-1.21.0-manifest.json"
+      if [ -f "$cached" ]; then
+        cat "$cached"
+        exit 0
+      fi
+      ;;
+  esac
+fi
+
+exec "$DOCKER_REAL" "$@"

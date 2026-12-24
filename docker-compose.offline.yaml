@@ -1,0 +1,118 @@
+# Offline mode override.
+#
+# Load with:
+#   docker compose -f docker-compose.yaml -f docker-compose.offline.yaml up -d --wait --pull never
+#
+# Export CKX_OFFLINE_HOST_DIR as the absolute path of the offline bundle on the
+# host. The bundle is mounted read-only into the services that need its images,
+# manifests, Helm charts, and cached registry storage.
+#
+# The registry serves the bundle's pre-populated registry filesystem. Jumphost
+# and k3s are pointed at it by the offline runtime scripts.
+
+x-offline-env: &offline-env
+  CKX_OFFLINE: "true"
+  CKX_OFFLINE_DIR: /opt/ckx-offline
+  CKX_OFFLINE_REGISTRY: ${CKX_OFFLINE_REGISTRY:-offline-registry:5000}
+
+services:
+  # Read-only local registry backed by the bundle's registry/ directory.
+  offline-registry:
+    image: registry:2
+    container_name: ckx-offline-registry
+    hostname: offline-registry
+    expose:
+      - "5000"
+    environment:
+      REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY: /var/lib/registry
+      REGISTRY_HTTP_ADDR: 0.0.0.0:5000
+    volumes:
+      - ${CKX_OFFLINE_HOST_DIR:?CKX_OFFLINE_HOST_DIR must be the absolute path to the offline bundle}/registry:/var/lib/registry:ro
+    networks:
+      ckx-offline-registry:
+        aliases:
+          - offline-registry
+          - ckx-offline-registry
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.3"
+          memory: 256M
+        reservations:
+          cpus: "0.1"
+          memory: 64M
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/v2/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  remote-desktop:
+    pull_policy: never
+    environment: &offline-proxy-clear
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      NO_PROXY: ""
+      no_proxy: ""
+  webapp:
+    pull_policy: never
+    environment: *offline-proxy-clear
+  nginx:
+    pull_policy: never
+  remote-terminal:
+    pull_policy: never
+    environment: *offline-proxy-clear
+  redis:
+    pull_policy: never
+  docker-socket-proxy:
+    pull_policy: never
+
+  jumphost:
+    pull_policy: never
+    environment:
+      <<: [*offline-env, *offline-proxy-clear]
+    volumes:
+      - ${CKX_OFFLINE_HOST_DIR:?CKX_OFFLINE_HOST_DIR must be the absolute path to the offline bundle}:/opt/ckx-offline:ro
+    networks:
+      - ckx-network
+      - ckx-offline-registry
+    depends_on:
+      offline-registry:
+        condition: service_healthy
+
+  k8s-api-server:
+    pull_policy: never
+    environment:
+      <<: [*offline-env, *offline-proxy-clear]
+    volumes:
+      - ${CKX_OFFLINE_HOST_DIR:?CKX_OFFLINE_HOST_DIR must be the absolute path to the offline bundle}:/opt/ckx-offline:ro
+    networks:
+      - ckx-network
+      - ckx-offline-registry
+    depends_on:
+      offline-registry:
+        condition: service_healthy
+
+  facilitator:
+    pull_policy: never
+    environment:
+      <<: [*offline-env, *offline-proxy-clear]
+      CKX_OFFLINE_HOST_DIR: ${CKX_OFFLINE_HOST_DIR:?CKX_OFFLINE_HOST_DIR must be the absolute path to the offline bundle}
+    volumes:
+      - ${CKX_OFFLINE_HOST_DIR:?CKX_OFFLINE_HOST_DIR must be the absolute path to the offline bundle}:/opt/ckx-offline:ro
+    networks:
+      - ckx-network
+      - ckx-docker-proxy
+      - ckx-offline-registry
+    depends_on:
+      offline-registry:
+        condition: service_healthy
+
+networks:
+  # Shared with per-session stacks through facilitator/docker-compose.session.offline.yaml.
+  ckx-offline-registry:
+    name: ckx-offline-registry
+    driver: bridge

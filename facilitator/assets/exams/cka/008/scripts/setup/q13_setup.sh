@@ -6,18 +6,32 @@ set -e
 mkdir -p /tmp/exam/13
 
 # Gateway API CRDs
-kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.1/standard-install.yaml >/dev/null
+GATEWAY_API_MANIFEST="${CKX_OFFLINE_DIR:-/opt/ckx-offline}/manifests/gateway-api-v1.2.1-standard-install.yaml"
+if [ -f "$GATEWAY_API_MANIFEST" ]; then
+  kubectl apply -f "$GATEWAY_API_MANIFEST" >/dev/null
+else
+  kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.1/standard-install.yaml >/dev/null
+fi
 kubectl wait --for=condition=established --timeout=180s \
   crd/gateways.gateway.networking.k8s.io \
   crd/httproutes.gateway.networking.k8s.io >/dev/null
 
 # NGINX Gateway Fabric controller and data plane (idempotent).
-helm upgrade --install ngf oci://ghcr.io/nginx/charts/nginx-gateway-fabric \
-  --version 1.6.0 \
-  --namespace nginx-gateway --create-namespace \
-  --set service.type=NodePort \
-  --set service.externalTrafficPolicy=Cluster \
-  --wait --timeout 10m >/dev/null
+NGF_CHART="${CKX_OFFLINE_DIR:-/opt/ckx-offline}/helm/charts/nginx-gateway-fabric-1.6.0.tgz"
+if [ -f "$NGF_CHART" ]; then
+  helm upgrade --install ngf "$NGF_CHART" \
+    --namespace nginx-gateway --create-namespace \
+    --set service.type=NodePort \
+    --set service.externalTrafficPolicy=Cluster \
+    --wait --timeout 10m >/dev/null
+else
+  helm upgrade --install ngf oci://ghcr.io/nginx/charts/nginx-gateway-fabric \
+    --version 1.6.0 \
+    --namespace nginx-gateway --create-namespace \
+    --set service.type=NodePort \
+    --set service.externalTrafficPolicy=Cluster \
+    --wait --timeout 10m >/dev/null
+fi
 
 # Pin the HTTP NodePort to 30080 so it matches the k3d port mapping.
 for attempt in $(seq 1 20); do

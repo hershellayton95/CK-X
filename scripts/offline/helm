@@ -1,0 +1,423 @@
+#!/bin/bash
+# Offline Helm wrapper.
+#
+# Installed as /usr/local/bin/helm on offline jumphosts after the real Helm
+# binary has been moved to /usr/local/bin/helm.real. Repository metadata and
+# bundled charts live under ${CKX_OFFLINE_DIR:-/opt/ckx-offline}/helm.
+#
+# The wrapper:
+#   * fabricates `helm repo add/update/list/remove` from bundled indexes and
+#     keeps the official repository URLs visible in `helm repo list`;
+#   * maps bitnami/* and jetstack/* chart references and the bundled OCI chart
+#     to their local .tgz paths before invoking the real Helm binary;
+#   * implements `helm pull` for bundled charts without touching the network.
+set -u
+
+HELM_REAL="${HELM_REAL:-/usr/local/bin/helm.real}"
+OFFLINE_DIR="${CKX_OFFLINE_DIR:-/opt/ckx-offline}"
+OFFLINE_HELM_DIR="${CKX_OFFLINE_HELM_DIR:-$OFFLINE_DIR/helm}"
+OFFLINE_CHART_DIR="$OFFLINE_HELM_DIR/charts"
+OFFLINE_INDEX_DIR="$OFFLINE_HELM_DIR"
+
+if [ ! -x "$HELM_REAL" ]; then
+  echo "offline helm wrapper: real helm binary not found at $HELM_REAL" >&2
+  exit 1
+fi
+
+helm_home_config() {
+  printf '%s' "${HELM_CONFIG_HOME:-${XDG_CONFIG_HOME:-${HOME}/.config}/helm}"
+}
+
+helm_home_cache() {
+  printf '%s' "${HELM_CACHE_HOME:-${XDG_CACHE_HOME:-${HOME}/.cache}/helm}"
+}
+
+repo_config_file() {
+  printf '%s' "${HELM_REPOSITORY_CONFIG:-$(helm_home_config)/repositories.yaml}"
+}
+
+repo_cache_dir() {
+  printf '%s' "${HELM_REPOSITORY_CACHE:-$(helm_home_cache)/repository}"
+}
+
+state_file() {
+  printf '%s.ckx-offline-repos' "$(repo_config_file)"
+}
+
+parse_args() {
+  local -n _target=$1
+  shift
+  _target=()
+  local arg
+  for arg in "$@"; do
+    _target+=("$arg")
+  done
+}
+
+ensure_dirs() {
+  mkdir -p "$(dirname "$(repo_config_file)")" "$(repo_cache_dir)"
+}
+
+yaml_quote() {
+  local value=$1
+  value=${value//\\/\\\\}
+  value=${value//\"/\\\"}
+  printf '"%s"' "$value"
+}
+
+index_for_url() {
+  local url=$1
+  case "$url" in
+    *charts.bitnami.com/bitnami*)
+      if [ -f "$OFFLINE_INDEX_DIR/index.yaml" ]; then
+        printf '%s' "$OFFLINE_INDEX_DIR/index.yaml"
+      elif [ -f "$OFFLINE_INDEX_DIR/bitnami-index.yaml" ]; then
+        printf '%s' "$OFFLINE_INDEX_DIR/bitnami-index.yaml"
+      fi
+      ;;
+    *charts.jetstack.io*)
+      if [ -f "$OFFLINE_INDEX_DIR/jetstack-index.yaml" ]; then
+        printf '%s' "$OFFLINE_INDEX_DIR/jetstack-index.yaml"
+      fi
+      ;;
+  esac
+}
+
+write_repositories_yaml() {
+  local out
+  out=$(repo_config_file)
+  {
+    printf 'apiVersion: ""\n'
+    printf 'generated: "%s"\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf 'repositories:\n'
+    local name url
+    while IFS='|' read -r name url; do
+      [ -n "$name" ] || continue
+      printf -- '- caFile: ""\n'
+      printf '  certFile: ""\n'
+      printf '  insecure_skip_tls_verify: false\n'
+      printf '  keyFile: ""\n'
+      printf '  name: %s\n' "$(yaml_quote "$name")"
+      printf '  pass_credentials_all: false\n'
+      printf '  password: ""\n'
+      printf '  url: %s\n' "$(yaml_quote "$url")"
+      printf '  username: ""\n'
+    done < "$(state_file)"
+  } > "$out.tmp.$$"
+  mv "$out.tmp.$$" "$out"
+}
+
+write_repo_cache() {
+  local name=$1 url=$2
+  local cache index target local_path=''
+  cache=$(repo_cache_dir)
+  mkdir -p "$cache"
+  target="$cache/${name}-index.yaml"
+  case "$url" in
+    file://*) local_path=${url#file://} ;;
+    /*|./*|../*) local_path=$url ;;
+  esac
+  if [ -n "$local_path" ]; then
+    if [ -d "$local_path" ] && [ -f "$local_path/index.yaml" ]; then
+      cp -f "$local_path/index.yaml" "$target"
+      return
+    elif [ -f "$local_path" ]; then
+      cp -f "$local_path" "$target"
+      return
+    fi
+  fi
+  index=$(index_for_url "$url")
+  if [ -n "$index" ] && [ -f "$index" ]; then
+    cp -f "$index" "$target"
+  else
+    printf 'apiVersion: v1\nentries: {}\n' > "$target"
+  fi
+}
+
+state_set() {
+  local name=$1 url=$2
+  local state tmp
+  state=$(state_file)
+  ensure_dirs
+  tmp="$state.tmp.$$"
+  : > "$tmp"
+  if [ -f "$state" ]; then
+    while IFS='|' read -r existing_name existing_url; do
+      [ -n "$existing_name" ] || continue
+      [ "$existing_name" = "$name" ] && continue
+      printf '%s|%s\n' "$existing_name" "$existing_url" >> "$tmp"
+    done < "$state"
+  fi
+  printf '%s|%s\n' "$name" "$url" >> "$tmp"
+  mv "$tmp" "$state"
+  write_repositories_yaml
+  write_repo_cache "$name" "$url"
+}
+
+state_remove() {
+  local name=$1
+  local state tmp found=0
+  state=$(state_file)
+  [ -f "$state" ] || return 1
+  tmp="$state.tmp.$$"
+  : > "$tmp"
+  while IFS='|' read -r existing_name existing_url; do
+    [ -n "$existing_name" ] || continue
+    if [ "$existing_name" = "$name" ]; then
+      found=1
+      continue
+    fi
+    printf '%s|%s\n' "$existing_name" "$existing_url" >> "$tmp"
+  done < "$state"
+  mv "$tmp" "$state"
+  write_repositories_yaml
+  rm -f "$(repo_cache_dir)/${name}-index.yaml"
+  return $((found == 1 ? 0 : 1))
+}
+
+seed_state_from_yaml() {
+  local yaml=$1 state=$2
+  [ -f "$yaml" ] || return 0
+  awk '
+    function unquote(v) {
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+      if (v ~ /^".*"$/) v = substr(v, 2, length(v) - 2)
+      return v
+    }
+    function flush() {
+      if (name != "" && url != "") print name "|" url
+      name = ""; url = ""
+    }
+    /^repositories:/ { inrepos = 1; next }
+    inrepos && /^[^[:space:]-]/ { flush(); inrepos = 0; next }
+    !inrepos { next }
+    /^[[:space:]]*-[[:space:]]/ { flush() }
+    /^[[:space:]]*name:/ {
+      v = $0; sub(/^[[:space:]]*name:/, "", v); name = unquote(v)
+    }
+    /^[[:space:]]*url:/ {
+      v = $0; sub(/^[[:space:]]*url:/, "", v); url = unquote(v)
+    }
+    END { flush() }
+  ' "$yaml" > "$state.tmp.$$" && mv "$state.tmp.$$" "$state"
+}
+
+lock_repo_state() {
+  ensure_dirs
+  local state yaml name url
+  state=$(state_file)
+  yaml=$(repo_config_file)
+  if [ ! -f "$state" ]; then
+    : > "$state"
+    if [ -f "$yaml" ] && [ -s "$yaml" ]; then
+      seed_state_from_yaml "$yaml" "$state"
+      while IFS='|' read -r name url; do
+        [ -n "$name" ] || continue
+        write_repo_cache "$name" "$url"
+      done < "$state"
+    fi
+  fi
+  if [ ! -f "$yaml" ] || [ ! -s "$yaml" ]; then
+    write_repositories_yaml
+  fi
+}
+
+handle_repo() {
+  local action=${1:-}
+  shift || true
+  lock_repo_state
+  case "$action" in
+    add)
+      local name='' url=''
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --force-update|--no-update) shift ;;
+          --username|--password|--ca-file|--cert-file|--key-file|--repository-config|--repository-cache)
+            shift 2 ;;
+          --*=*) shift ;;
+          -*) shift ;;
+          *)
+            if [ -z "$name" ]; then name=$1
+            elif [ -z "$url" ]; then url=$1
+            fi
+            shift ;;
+        esac
+      done
+      if [ -z "$name" ] || [ -z "$url" ]; then
+        echo 'Usage: helm repo add <name> <url>' >&2
+        return 1
+      fi
+      state_set "$name" "$url"
+      echo "\"$name\" has been added to your repositories"
+      ;;
+    update)
+      # Refresh cache copies from bundled indexes; no network access.
+      local state
+      state=$(state_file)
+      while IFS='|' read -r name url; do
+        [ -n "$name" ] || continue
+        write_repo_cache "$name" "$url"
+      done < "$state"
+      echo "Update Complete. ⎈Happy Helming!⎈"
+      ;;
+    remove|rm)
+      local name=${1:-}
+      if [ -z "$name" ]; then
+        echo 'Usage: helm repo remove <name>' >&2
+        return 1
+      fi
+      if state_remove "$name"; then
+        echo "\"$name\" has been removed from your repositories"
+      else
+        echo "Error: no repo named \"$name\" found" >&2
+        return 1
+      fi
+      ;;
+    list|ls)
+      "$HELM_REAL" repo "$action" "$@"
+      ;;
+    *)
+      "$HELM_REAL" repo "$action" "$@"
+      ;;
+  esac
+}
+
+find_bundled_chart() {
+  local ref=$1
+  local chart='' candidates=''
+  case "$ref" in
+    bitnami/*) chart=${ref#bitnami/} ;;
+    jetstack/*) chart=${ref#jetstack/} ;;
+    oci://ghcr.io/nginx/charts/nginx-gateway-fabric) chart='nginx-gateway-fabric' ;;
+    oci://registry-1.docker.io/bitnamicharts/*) chart=${ref##*/} ;;
+    *) return 1 ;;
+  esac
+  [ -n "$chart" ] || return 1
+  candidates=$(find "$OFFLINE_CHART_DIR" -maxdepth 1 -type f -name "${chart}-*.tgz" 2>/dev/null | sort | head -n 1 || true)
+  [ -n "$candidates" ] || return 1
+  printf '%s' "$candidates"
+}
+
+translate_chart_args() {
+  local -n _out=$1
+  local -n _in=$2
+  _out=()
+  local arg mapped skip_version=0
+  for arg in "${_in[@]}"; do
+    if [ "$skip_version" = 1 ]; then
+      skip_version=0
+      continue
+    fi
+    if [ "$arg" = "--version" ]; then
+      # Keep --version unless the next argument is replaced by a local chart.
+      _out+=("$arg")
+      continue
+    fi
+    case "$arg" in
+      --version=*) _out+=("$arg") ;;
+      *)
+        if mapped=$(find_bundled_chart "$arg"); then
+          _out+=("$mapped")
+        else
+          _out+=("$arg")
+        fi
+        ;;
+    esac
+  done
+  # If a local chart was selected and --version remains, strip it: the local
+  # chart already pins the version and Helm rejects/ignores mismatches in some
+  # subcommands.
+  local translated_any=0
+  for arg in "${_out[@]}"; do
+    case "$arg" in
+      "$OFFLINE_CHART_DIR"/*.tgz) translated_any=1 ;;
+    esac
+  done
+  if [ "$translated_any" = 1 ]; then
+    local filtered=() i=0 next
+    while [ $i -lt ${#_out[@]} ]; do
+      next=${_out[$((i + 1))]:-}
+      if [ "${_out[$i]}" = "--version" ]; then
+        i=$((i + 2))
+        continue
+      fi
+      case "${_out[$i]}" in
+        --version=*) i=$((i + 1)); continue ;;
+      esac
+      filtered+=("${_out[$i]}")
+      i=$((i + 1))
+    done
+    _out=("${filtered[@]}")
+  fi
+}
+
+handle_pull() {
+  local args=("$@")
+  local dest='' untar=0 chart_ref='' chart=''
+  local i=0 arg
+  while [ $i -lt ${#args[@]} ]; do
+    arg=${args[$i]}
+    case "$arg" in
+      -d|--destination)
+        dest=${args[$((i + 1))]:-}
+        i=$((i + 2))
+        continue
+        ;;
+      --destination=*) dest=${arg#*=} ;;
+      --untar) untar=1 ;;
+      --version) i=$((i + 2)); continue ;;
+      --version=*) ;;
+      --*|-*) ;;
+      *)
+        if [ -z "$chart_ref" ]; then chart_ref=$arg; fi
+        ;;
+    esac
+    i=$((i + 1))
+  done
+  if [ -n "$chart_ref" ] && chart=$(find_bundled_chart "$chart_ref"); then
+    dest=${dest:-.}
+    mkdir -p "$dest"
+    cp -f "$chart" "$dest/"
+    if [ "$untar" = 1 ]; then
+      tar -xzf "$chart" -C "$dest"
+      rm -f "$dest/$(basename "$chart")"
+    fi
+    echo "Pulled: $(basename "$chart")"
+    return 0
+  fi
+  return 2
+}
+
+main() {
+  if [ $# -eq 0 ]; then
+    exec "$HELM_REAL"
+  fi
+  local cmd=$1
+  case "$cmd" in
+    repo)
+      shift
+      handle_repo "$@"
+      ;;
+    pull)
+      shift
+      handle_pull "$@"
+      local rc=$?
+      if [ $rc -eq 2 ]; then
+        exec "$HELM_REAL" pull "$@"
+      fi
+      return $rc
+      ;;
+    install|upgrade|template|show)
+      local original=("$@")
+      shift
+      local translated=()
+      translate_chart_args translated original
+      exec "$HELM_REAL" "${translated[@]}"
+      ;;
+    *)
+      exec "$HELM_REAL" "$@"
+      ;;
+  esac
+}
+
+main "$@"

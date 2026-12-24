@@ -113,21 +113,51 @@ if [ -n "$socket_path" ]; then
   fi
 fi
 
-# --- Proxy ----------------------------------------------------------------
-if [ -n "${HTTP_PROXY:-}${HTTPS_PROXY:-}" ]; then
-  ok 'HTTP(S) proxy configured for builds and containers'
-  daemon_proxy=$(docker info --format '{{.HttpProxy}}{{.HttpsProxy}}' 2>/dev/null || true)
-  if [ -n "$daemon_proxy" ]; then
-    ok 'Docker daemon proxy is configured'
+# --- Offline mode / Proxy -------------------------------------------------
+CKX_OFFLINE=${CKX_OFFLINE:-false}
+offline_bundle=${CKX_OFFLINE_HOST_DIR:-${CKX_OFFLINE_DIR:-}}
+if [ "$CKX_OFFLINE" = "true" ]; then
+  ok 'offline mode enabled (no image builds or pulls)'
+  if [ -z "$offline_bundle" ]; then
+    error 'CKX_OFFLINE_HOST_DIR must be the absolute path to the offline bundle when CKX_OFFLINE=true'
+  elif [ ! -d "$offline_bundle" ]; then
+    error "offline bundle directory not found ($offline_bundle)"
   else
-    warning 'Docker daemon has no proxy configured; image pulls may fail (see docs/proxy.md)'
+    ok "offline bundle directory found ($offline_bundle)"
+    if [ "${CKX_OFFLINE_VERIFIED:-}" = "true" ] && [ -f "$offline_bundle/manifest.json" ] && [ -f "$offline_bundle/SHA256SUMS" ]; then
+      ok 'offline bundle verified by the deploy helper'
+    elif [ -f "$ROOT/scripts/offline-bundle.sh" ] && bash "$ROOT/scripts/offline-bundle.sh" verify --bundle "$offline_bundle" >/dev/null 2>&1; then
+      ok 'offline bundle files and checksums verified'
+    else
+      error "offline bundle verification failed (run: bash scripts/offline-bundle.sh verify --bundle '$offline_bundle')"
+    fi
   fi
-  proxy_bypass=${CKX_NO_PROXY:-}
-  if [ -n "$proxy_bypass" ]; then
-    case ",$proxy_bypass," in
-      *",docker-socket-proxy,"*) ok 'CKX_NO_PROXY includes the Docker socket proxy' ;;
-      *) warning 'CKX_NO_PROXY is missing docker-socket-proxy; Docker CLI traffic may go through the proxy' ;;
-    esac
+  host_platform="$(uname -s)/$(uname -m)"
+  case "$host_platform" in
+    Linux/x86_64|Linux/amd64) ok "offline host platform is $host_platform" ;;
+    *) warning "offline bundles target Linux/amd64; detected $host_platform" ;;
+  esac
+  if [ -n "${HTTP_PROXY:-}${HTTPS_PROXY:-}${http_proxy:-}${https_proxy:-}" ]; then
+    warning 'HTTP(S) proxy environment variables are present; offline stacks ignore proxies (deploy helpers clear them)'
+  else
+    ok 'no outbound proxy configured (offline mode)'
+  fi
+else
+  if [ -n "${HTTP_PROXY:-}${HTTPS_PROXY:-}" ]; then
+    ok 'HTTP(S) proxy configured for builds and containers'
+    daemon_proxy=$(docker info --format '{{.HttpProxy}}{{.HttpsProxy}}' 2>/dev/null || true)
+    if [ -n "$daemon_proxy" ]; then
+      ok 'Docker daemon proxy is configured'
+    else
+      warning 'Docker daemon has no proxy configured; image pulls may fail (see docs/proxy.md)'
+    fi
+    proxy_bypass=${CKX_NO_PROXY:-}
+    if [ -n "$proxy_bypass" ]; then
+      case ",$proxy_bypass," in
+        *",docker-socket-proxy,"*) ok 'CKX_NO_PROXY includes the Docker socket proxy' ;;
+        *) warning 'CKX_NO_PROXY is missing docker-socket-proxy; Docker CLI traffic may go through the proxy' ;;
+      esac
+    fi
   fi
 fi
 

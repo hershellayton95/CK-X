@@ -1,0 +1,63 @@
+# Offline override for per-session data-plane stacks.
+#
+# Applied by facilitator/src/services/environment/dockerComposeProvider.js when
+# CKX_OFFLINE=true. The host-visible bundle path is passed as
+# CKX_OFFLINE_HOST_DIR; the root compose creates the external registry network.
+x-offline-env: &offline-env
+  CKX_OFFLINE: "true"
+  CKX_OFFLINE_DIR: /opt/ckx-offline
+  CKX_OFFLINE_REGISTRY: ${CKX_OFFLINE_REGISTRY:-offline-registry:5000}
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  http_proxy: ""
+  https_proxy: ""
+  NO_PROXY: ""
+  no_proxy: ""
+
+services:
+  remote-desktop:
+    pull_policy: never
+    environment:
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      NO_PROXY: ""
+      no_proxy: ""
+
+  remote-terminal:
+    pull_policy: never
+    environment:
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      NO_PROXY: ""
+      no_proxy: ""
+
+  k8s-api-server:
+    pull_policy: never
+    environment:
+      <<: *offline-env
+    volumes:
+      - ${CKX_OFFLINE_HOST_DIR:?CKX_OFFLINE_HOST_DIR must be the absolute path to the offline bundle}:/opt/ckx-offline:ro
+    networks:
+      session: {}
+      ckx-offline-registry: {}
+
+  jumphost:
+    pull_policy: never
+    environment:
+      <<: *offline-env
+    volumes:
+      - ${CKX_OFFLINE_HOST_DIR:?CKX_OFFLINE_HOST_DIR must be the absolute path to the offline bundle}:/opt/ckx-offline:ro
+    networks:
+      session: {}
+      ckx-offline-registry: {}
+
+networks:
+  # Created by the root compose stack when CKX_OFFLINE=true. Session stacks only
+  # attach their k8s-api-server and jumphost, keeping candidate containers off it.
+  ckx-offline-registry:
+    external: true
+    name: ckx-offline-registry
