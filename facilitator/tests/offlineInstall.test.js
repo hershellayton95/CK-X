@@ -67,7 +67,7 @@ exit 0
     const projectDir = path.join(cwd, 'ck-x-simulator');
     const env = fs.readFileSync(path.join(projectDir, '.env'), 'utf8');
     assert.match(env, /^CKX_REGISTRY=ghcr\.io\/hershellayton95$/m);
-    assert.match(env, /^SESSION_IMAGE_TAG=1\.1\.8-test$/m);
+    assert.match(env, /^SESSION_IMAGE_TAG=1\.1\.9-test$/m);
     assert.match(env, /^CKX_OFFLINE=true$/m);
     assert.match(env, new RegExp(`^CKX_OFFLINE_HOST_DIR=${bundle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
     assert.match(env, /^CKX_OFFLINE_REGISTRY=offline-registry:5000$/m);
@@ -99,7 +99,7 @@ test('install.sh --offline rejects a missing or mismatched bundle version', () =
 
     const mismatch = spawnSync('bash', [installScript, '--offline', '--bundle', bundle, '--version', '9.9.9'], { encoding: 'utf8' });
     assert.notEqual(mismatch.status, 0);
-    assert.match(mismatch.stderr, /contains CK-X version 1\.1\.8-test, not 9\.9\.9/);
+    assert.match(mismatch.stderr, /contains CK-X version 1\.1\.9-test, not 9\.9\.9/);
   } finally {
     fs.rmSync(bundle, { recursive: true, force: true });
   }

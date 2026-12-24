@@ -257,7 +257,7 @@ try {
             $selected = $RequestedVersion.Trim()
             if ($selected -notmatch $validPattern) {
                 Write-ColorOutput "✗ Invalid image version: $selected" "Red"
-                Write-ColorOutput "Use a valid container tag such as latest, dev, or 1.1.8." "Yellow"
+                Write-ColorOutput "Use a valid container tag such as latest, dev, or 1.1.9." "Yellow"
                 return $null
             }
             return $selected
@@ -267,7 +267,7 @@ try {
         Write-ColorOutput "==============================================================" "Cyan"
         Write-ColorOutput "  1) latest  - latest published stable release" "Green"
         Write-ColorOutput "  2) dev     - latest build from the master branch" "Green"
-        Write-ColorOutput "  3) custom  - enter a specific tag (for example 1.1.8)" "Green"
+        Write-ColorOutput "  3) custom  - enter a specific tag (for example 1.1.9)" "Green"
 
         $choice = Read-Host "Choice [1]"
         if ([string]::IsNullOrWhiteSpace($choice)) { $choice = "1" }
