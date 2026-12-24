@@ -157,6 +157,11 @@ EOF
 
 Static pods are declared as manifest files in the kubelet's static pod path (`/etc/kubernetes/manifests` on `cka9999`). The kubelet watches that directory and creates the pod - no API object is submitted by you. The verification checks the file's content: kind, name, image, command, and label.
 
+The kubelet mirrors the pod into the API server as
+`static-busybox-<node-name>` (for example
+`static-busybox-k3d-cluster-server-0`). The manifest file keeps the bare
+`static-busybox` name.
+
 ## Question 8: Pod temp-bus in namespace finance
 
 ### Solution

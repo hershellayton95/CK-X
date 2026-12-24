@@ -37,6 +37,7 @@ services:
       CLUSTER_NAME: ${SESSION_CLUSTER_NAME}
     volumes:
       - kube-config:/home/candidate/.kube
+      - static-manifests:/etc/kubernetes/manifests
     labels: *ckx-labels
     networks:
       - session
@@ -72,6 +73,7 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}
     volumes:
       - kube-config:/home/candidate/.kube
+      - static-manifests:/etc/kubernetes/manifests
     labels: *ckx-labels
     networks:
       session:
@@ -179,6 +181,11 @@ networks:
 volumes:
   kube-config:
     name: ckx-${SESSION_ID}-kube
+    labels:
+      ckx.managed: "true"
+      ckx.session: "${SESSION_ID}"
+  static-manifests:
+    name: ckx-${SESSION_ID}-static-manifests
     labels:
       ckx.managed: "true"
       ckx.session: "${SESSION_ID}"

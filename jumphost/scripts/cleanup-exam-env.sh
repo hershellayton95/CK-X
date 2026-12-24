@@ -52,6 +52,11 @@ log "Removing exam environment directory"
 rm -rf /tmp/exam-env
 rm -rf /tmp/exam
 
+# Remove static pod manifests shared with the cluster server node.
+if [ -d /etc/kubernetes/manifests ]; then
+  find /etc/kubernetes/manifests -mindepth 1 -maxdepth 1 -type f -delete 2>/dev/null || true
+fi
+
 # Remove the exam assets directory
 log "Removing exam assets directory"
 rm -rf /tmp/exam-assets

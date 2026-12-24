@@ -169,6 +169,11 @@ EOF
 fi
 
 # Generate K3d config
+# Share the static pod manifest directory with the server node's kubelet.
+# The jumphost and k8s-api-server containers both mount /etc/kubernetes/manifests
+# from the same volume, so manifests written on cka9999 become real static pods.
+mkdir -p /etc/kubernetes/manifests
+chmod 1777 /etc/kubernetes/manifests 2>/dev/null || true
 cat <<EOF > /tmp/k3d-config.yaml
 apiVersion: k3d.io/v1alpha5
 kind: Simple
@@ -189,6 +194,12 @@ ports:
   # NodePort used by the Gateway API exercise (Q13) and reachable from the
   # jumphost as r500.gateway:30080.
   - port: 30080:30080
+    nodeFilters:
+      - server:0
+volumes:
+  # Static pod manifests placed on cka9999 under /etc/kubernetes/manifests are
+  # bind-mounted into the k3s server node's kubelet static-pod path.
+  - volume: /etc/kubernetes/manifests:/var/lib/rancher/k3s/agent/pod-manifests
     nodeFilters:
       - server:0
 $REGISTRY_CONFIG_YAML

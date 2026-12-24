@@ -151,6 +151,7 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}
     volumes:
       - kube-config:/home/candidate/.kube # Shared volume for Kubernetes config
+      - static-manifests:/etc/kubernetes/manifests # Static pods appear on k3d server node
     deploy:
       resources:
         limits:
@@ -208,6 +209,7 @@ services:
     environment: *proxy-env
     volumes:
       - kube-config:/home/candidate/.kube # Shared volume for Kubernetes config
+      - static-manifests:/etc/kubernetes/manifests # Consumed by k3d server node kubelet
     deploy:
       resources:
         limits:
@@ -396,3 +398,4 @@ networks:
 volumes:
   redis-data: # AOF data for exam/session state; removed by `docker compose down -v`
   kube-config: # Shared volume for Kubernetes configuration
+  static-manifests: # Static pod manifests shared from the jumphost to the k3d server node

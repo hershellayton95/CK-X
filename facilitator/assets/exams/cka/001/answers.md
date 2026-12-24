@@ -37,6 +37,11 @@ spec:
 EOF
 ```
 
+Kubernetes mirrors the static pod into the API server as
+`static-web-<node-name>` (for example `static-web-k3d-cluster-server-0`).
+The manifest file itself stays `static-web.yaml`; the `-<node-name>` suffix is
+added by the kubelet.
+
 ## Question 3: Storage Setup
 
 Create a StorageClass named `fast-storage` and a PVC named `data-pvc` with the following specifications:
