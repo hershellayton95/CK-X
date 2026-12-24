@@ -61,7 +61,7 @@ function createBundleFixture() {
     if (rel === 'manifest.json') {
       fs.writeFileSync(file, JSON.stringify({
         formatVersion: 1,
-        ckxVersion: '1.1.9-test',
+        ckxVersion: '1.1.10-test',
         registry: 'ghcr.io/hershellayton95',
         architecture: 'linux/amd64',
         docs: {

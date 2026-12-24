@@ -73,8 +73,8 @@ From a checkout of the matching CK-X revision:
 ```bash
 # Export the version you intend to run. The default version is `latest`.
 bash scripts/offline-bundle.sh export \
-  --output /srv/ckx-offline-1.1.9 \
-  --version 1.1.9 \
+  --output /srv/ckx-offline-1.1.10 \
+  --version 1.1.10 \
   --registry ghcr.io/hershellayton95
 ```
 
@@ -129,7 +129,7 @@ Export details:
 Verify a bundle (and after copying it to the air-gapped host):
 
 ```bash
-bash scripts/offline-bundle.sh verify --bundle /srv/ckx-offline-1.1.9
+bash scripts/offline-bundle.sh verify --bundle /srv/ckx-offline-1.1.10
 ```
 
 `verify` checks required paths, executable wrapper binaries, and
@@ -146,7 +146,7 @@ Compose files) to the air-gapped host, then run:
 
 ```bash
 # From the CK-X checkout
-bash scripts/install.sh --offline --bundle /srv/ckx-offline-1.1.9
+bash scripts/install.sh --offline --bundle /srv/ckx-offline-1.1.10
 ```
 
 What the installer does in offline mode:
@@ -170,10 +170,10 @@ The equivalent manual deployment from a checkout is:
 ```bash
 bash scripts/preflight.sh
 export CKX_OFFLINE=true
-export CKX_OFFLINE_HOST_DIR=$(cd /srv/ckx-offline-1.1.9 && pwd)
+export CKX_OFFLINE_HOST_DIR=$(cd /srv/ckx-offline-1.1.10 && pwd)
 export CKX_OFFLINE_REGISTRY=offline-registry:5000
 export CKX_REGISTRY=ghcr.io/hershellayton95
-export SESSION_IMAGE_TAG=1.1.9
+export SESSION_IMAGE_TAG=1.1.10
 docker load -i "$CKX_OFFLINE_HOST_DIR/images/host-images.tar"
 docker compose -f docker-compose.yaml -f docker-compose.offline.yaml \
   up -d --wait --no-build --pull never
@@ -183,7 +183,7 @@ Or use the deploy helper, which runs preflight, verifies the bundle, clears
 proxy environment variables, loads host images, and skips `build`/`pull`:
 
 ```bash
-./compose-deploy.sh --offline --bundle /srv/ckx-offline-1.1.9
+./compose-deploy.sh --offline --bundle /srv/ckx-offline-1.1.10
 ```
 
 `bash scripts/preflight.sh` in offline mode additionally checks that
@@ -302,7 +302,7 @@ An offline host cannot pull new images. To update:
    new bundle with the new tag:
    ```bash
    bash scripts/offline-bundle.sh export \
-     --output /srv/ckx-offline-1.1.9 --version 1.1.9
+     --output /srv/ckx-offline-1.1.10 --version 1.1.10
    ```
 2. Copy the new bundle to the offline host and verify it.
 3. Stop the old stack from its project directory:
