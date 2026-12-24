@@ -67,8 +67,8 @@ From a checkout of the matching CK-X revision:
 ```bash
 # Export the version you intend to run. The default version is `latest`.
 bash scripts/offline-bundle.sh export \
-  --output /srv/ckx-offline-1.1.5 \
-  --version 1.1.5 \
+  --output /srv/ckx-offline-1.1.6 \
+  --version 1.1.6 \
   --registry ghcr.io/hershellayton95
 ```
 
@@ -109,7 +109,7 @@ Export details:
 Verify a bundle (and after copying it to the air-gapped host):
 
 ```bash
-bash scripts/offline-bundle.sh verify --bundle /srv/ckx-offline-1.1.5
+bash scripts/offline-bundle.sh verify --bundle /srv/ckx-offline-1.1.6
 ```
 
 `verify` checks required paths, executable wrapper binaries, and
@@ -126,7 +126,7 @@ Compose files) to the air-gapped host, then run:
 
 ```bash
 # From the CK-X checkout
-bash scripts/install.sh --offline --bundle /srv/ckx-offline-1.1.5
+bash scripts/install.sh --offline --bundle /srv/ckx-offline-1.1.6
 ```
 
 What the installer does in offline mode:
@@ -150,10 +150,10 @@ The equivalent manual deployment from a checkout is:
 ```bash
 bash scripts/preflight.sh
 export CKX_OFFLINE=true
-export CKX_OFFLINE_HOST_DIR=$(cd /srv/ckx-offline-1.1.5 && pwd)
+export CKX_OFFLINE_HOST_DIR=$(cd /srv/ckx-offline-1.1.6 && pwd)
 export CKX_OFFLINE_REGISTRY=offline-registry:5000
 export CKX_REGISTRY=ghcr.io/hershellayton95
-export SESSION_IMAGE_TAG=1.1.5
+export SESSION_IMAGE_TAG=1.1.6
 docker load -i "$CKX_OFFLINE_HOST_DIR/images/host-images.tar"
 docker compose -f docker-compose.yaml -f docker-compose.offline.yaml \
   up -d --wait --no-build --pull never
@@ -163,7 +163,7 @@ Or use the deploy helper, which runs preflight, verifies the bundle, clears
 proxy environment variables, loads host images, and skips `build`/`pull`:
 
 ```bash
-./compose-deploy.sh --offline --bundle /srv/ckx-offline-1.1.5
+./compose-deploy.sh --offline --bundle /srv/ckx-offline-1.1.6
 ```
 
 `bash scripts/preflight.sh` in offline mode additionally checks that
