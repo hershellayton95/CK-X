@@ -330,7 +330,7 @@ services:
       # Session provisioning goes through the restricted proxy, not the host
       # socket mount.
       DOCKER_HOST: tcp://docker-socket-proxy:2375
-      # Multisession (see docs/multisession.md). Flag defaults to false so the
+      # Multisession (see docs/guides/multisession.md). Flag defaults to false so the
       # current single-environment flow is unchanged.
       MULTISESSION_ENABLED: ${MULTISESSION_ENABLED:-false}
       MAX_SESSIONS: ${MAX_SESSIONS:-3}

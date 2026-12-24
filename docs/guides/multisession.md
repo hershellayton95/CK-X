@@ -50,7 +50,7 @@ browser :30080
   `k3d-ckx-<first 12 hex of the session id>-agent-N`. Lab scripts must not
   hardcode cluster or node names: discover the control-plane node by its
   `-server-0` suffix and workers by the `-agent-N` suffix (see
-  `docs/how-to-add-new-labs.md`). A fixed name is allowed only for an
+  [Adding labs](adding-labs.md)). A fixed name is allowed only for an
   auxiliary node the lab itself creates and controls, such as `cka-008` Q8's
   `k3d-cka-node1-0`.
 - **Identity**: `POST /api/v1/exams` creates a Redis session record and sets an
@@ -65,9 +65,8 @@ browser :30080
   stack (network removal resets in-flight sockets). The reaper and startup
   reconciliation remove anything left behind.
 
-Design and rollout plan live outside the repo for now:
-- architecture, file-level change map, verification steps: `multisession-plan.md`
-- milestone checklist and resume notes: `multisession-todo.md`
+Implementation notes and verification history are captured at the end of this
+guide.
 
 ## Feature flag
 
@@ -125,12 +124,12 @@ cluster labs.
 The facilitator runs as the image's non-root user and has no host socket
 mount. Candidate containers never join `ckx-docker-proxy`; the proxy allowlist
 is a reduction in exposure, not a sandbox. See
-[security.md](security.md) for the full threat model.
+[Security model](../reference/security.md) for the full threat model.
 
 ## Security and preflight
 
 The host Docker control plane is root-equivalent; CK-X assumes a trusted,
-dedicated host. See [security.md](security.md) for the threat model, secret
+dedicated host. See [Security model](../reference/security.md) for the threat model, secret
 requirements, and proxy-network rules.
 
 Run the host checks before deploying:

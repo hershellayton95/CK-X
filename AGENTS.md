@@ -44,7 +44,7 @@ Labs live in `facilitator/assets/exams/<category>/<id>/` and must be registered 
 - Setup scripts run sequentially from `/tmp/exam-assets/scripts/setup/q*_setup.sh`, after the cluster is ready and with `KUBECONFIG` set; a non-zero exit fails preparation. Scripts reached over SSH do not inherit container env — jumphost scripts (`start-jumphost` writes `CLUSTER_NAME`/`FACILITATOR_URL`/`INTERNAL_TOKEN` to `/etc/ckx-env`, which `prepare-exam-env` and `cleanup-exam-env` source) and the `kind-cluster` scripts (`env-setup`/`env-cleanup`, run by the jumphost as `ssh candidate@k8s-api-server`) alike must not rely on Dockerfile `ENV` values.
 - Validation scripts run from `/tmp/exam-assets/scripts/validation/<verificationScriptFile>`; exit `0` = pass, non-zero = fail.
 - Use `/tmp/exam` for scratch state; cleanup removes `/tmp/exam` and `/tmp/exam-assets`.
-- Labs must work under multisession: do not hardcode `localhost:30080` or host ports in setup/validation scripts; use cluster DNS and one namespace per question. Resolve cluster-created node names dynamically from `kubectl get nodes` (`-server-0`/`-agent-N` suffixes; see `docs/how-to-add-new-labs.md`); fixed names are only acceptable for auxiliary nodes the lab itself creates. `machineHostname` is display-only and follows the category (`cka9999`, `ckad9999`, `cks9999`, `kcna9999`, `kcsa9999`, `playground9999`, `other9999`); the jumphost hostname is set from it, with `ckad9999` kept as a legacy alias.
+- Labs must work under multisession: do not hardcode `localhost:30080` or host ports in setup/validation scripts; use cluster DNS and one namespace per question. Resolve cluster-created node names dynamically from `kubectl get nodes` (`-server-0`/`-agent-N` suffixes; see `docs/guides/adding-labs.md`); fixed names are only acceptable for auxiliary nodes the lab itself creates. `machineHostname` is display-only and follows the category (`cka9999`, `ckad9999`, `cks9999`, `kcna9999`, `kcsa9999`, `playground9999`, `other9999`); the jumphost hostname is set from it, with `ckad9999` kept as a legacy alias.
 - Verification `weightage` values determine the score. Actual rank thresholds are hard-coded as 80/60 in `facilitator/src/services/jumphostService.js`; `lowScore`/`mediumScore`/`highScore` in `config.json` are not read.
 - MCQ labs: `"skipClusterSetup": true`, questions with `"type": "mcq"`, and `answer` as an option letter. `answer`/`explanation` are stripped server-side before questions reach the browser.
 - Playground labs: `"labType": "playground"`, real `workerNodes`, empty `questions` list, and do **not** set `skipClusterSetup`.
@@ -61,8 +61,10 @@ Labs live in `facilitator/assets/exams/<category>/<id>/` and must be registered 
 
 ## References
 
-- `docs/how-to-add-new-labs.md` — lab format and MCQ/playground variants.
-- `docs/multisession.md` — multisession architecture, capacity, operations, troubleshooting, rollback.
-- `docs/security.md` — threat model and the restricted Docker socket-proxy boundary.
-- `docs/development-setup.md` — service overview, but some paths/commands are stale; trust `docker-compose.yaml` and scripts.
+- `docs/README.md` — documentation index.
+- `docs/guides/adding-labs.md` — lab format and MCQ/playground variants.
+- `docs/guides/multisession.md` — multisession architecture, capacity, operations, troubleshooting, rollback.
+- `docs/reference/security.md` — threat model and the restricted Docker socket-proxy boundary.
+- `docs/reference/architecture.md` — services, networks, volumes, request flow, and provisioning lifecycle.
+- `facilitator/README.md` — facilitator API routes, environment, and tests.
 - `.github/PULL_REQUEST_TEMPLATE.md` — PR expectations, including lab test evidence.

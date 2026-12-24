@@ -15,7 +15,7 @@ if ($Offline -or -not [string]::IsNullOrWhiteSpace($Bundle) -or
     Write-Host "Offline mode is supported on Linux hosts (including WSL) only." -ForegroundColor Red
     Write-Host "Copy the offline bundle to the Linux/WSL host and run:" -ForegroundColor Yellow
     Write-Host "  bash scripts/install.sh --offline --bundle <bundle-dir>" -ForegroundColor Cyan
-    Write-Host "See docs/offline.md for bundle export and deployment instructions." -ForegroundColor Cyan
+    Write-Host "See docs/guides/offline.md for bundle export and deployment instructions." -ForegroundColor Cyan
     exit 1
 }
 
@@ -428,7 +428,7 @@ try {
         docker compose pull
         if ($LASTEXITCODE -ne 0) {
             Write-ColorOutput "✗ Failed to pull Docker images" "Red"
-            Write-ColorOutput "If this host only reaches the internet through a proxy, configure the Docker daemon proxy too (docs/proxy.md), then rerun." "Yellow"
+            Write-ColorOutput "If this host only reaches the internet through a proxy, configure the Docker daemon proxy too (docs/guides/proxy.md), then rerun." "Yellow"
             Write-Host "Press any key to continue..."
             $null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
             return

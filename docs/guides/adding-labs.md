@@ -1,4 +1,4 @@
-# Contributing Labs to CK-X Simulator
+# Adding labs
 
 This guide explains how to create and contribute your own practice labs for the CK-X Simulator. By following these steps, you can create custom assessment scenarios for Kubernetes certification preparation (CKAD, CKA, CKS) or other container-related topics.
 
@@ -12,7 +12,7 @@ Each lab in CK-X Simulator consists of:
 4. **Setup and Verification Scripts** to prepare environments and validate student solutions
 5. **Answers File** with solution documentation
 
-# Considerations Before Creating a Lab
+## Considerations Before Creating a Lab
 1. The cluster will consist of one control-plane node and multiple worker nodes.
 2. SSH access to the nodes is not provided, which may restrict the development of labs that require access to Kubernetes internals or node internals.
 3. Setup scripts run sequentially in filename order (only `q*_setup.sh`), so questions should still be independent of each other. A non-zero exit from a setup script fails preparation instead of marking the lab ready.
@@ -50,7 +50,6 @@ plane (own cluster, jumphost, desktop, terminal):
   validation scripts. A fixed name is only acceptable for an auxiliary node
   the lab itself creates and controls (for example `cka-008` Q8's
   `k3d-cka-node1-0`).
-
 
 ## Step 1: Create Lab Directory Structure
 
@@ -99,12 +98,11 @@ Create a `config.json` file in your lab directory with the following structure:
 ```
 
 Parameters:
-- `lab`: Unique identifier for the lab (should match directory structure)
+- `lab`: Unique identifier for the lab (should match the directory structure)
 - `workerNodes`: Number of worker nodes required for this lab
-- `answers`: Path to answers markdown file
-- `questions`: Assessment JSON filename
-- `totalMarks`: Maximum possible score
-- `lowScore`, `mediumScore`, `highScore`: Score thresholds for result categorization
+- `answers`: Path to the answers Markdown file, relative to `facilitator/`
+- `questions`: Assessment JSON filename inside the lab directory
+- `totalMarks`, `lowScore`, `mediumScore`, `highScore`: Legacy metadata kept in existing labs; these values are not read by scoring or rank calculation. Actual rank thresholds are hard-coded as 80% (`high`) and 60% (`medium`) in `facilitator/src/services/jumphostService.js`.
 
 ## Step 3: Create Assessment File
 
@@ -116,7 +114,7 @@ Create an `assessment.json` file that defines questions, namespaces, and verific
     {
       "id": "1",
       "namespace": "default",
-      "machineHostname": "node01",
+      "machineHostname": "cka9999",
       "question": "Create a deployment named `nginx-deploy` with 3 replicas using the nginx:1.19 image.\n\nEnsure the deployment is created in the `default` namespace.",
       "concepts": ["deployments", "replication"],
       "verification": [
@@ -151,7 +149,7 @@ Create an `assessment.json` file that defines questions, namespaces, and verific
 Each question should include:
 - `id`: Unique question identifier
 - `namespace`: Kubernetes namespace for the question
-- `machineHostname`: The hostname to display for SSH connection
+- `machineHostname`: Display-only SSH hostname for the category (`cka9999`, `ckad9999`, `cks9999`, `kcna9999`, `kcsa9999`, `playground9999`, or `other9999`); the jumphost hostname follows the category with `ckad9999` kept as a legacy alias
 - `question`: The actual task description with formatting:
   - Use `\n` for line breaks to improve readability
   - Put code references, commands, or file paths in backtick (e.g., `nginx:1.19`) which will be highlighted in the UI
@@ -162,9 +160,9 @@ Each question should include:
 Each verification step includes:
 - `id`: Unique step identifier
 - `description`: Human-readable description of what's being checked
-- `verificationScriptFile`: Script file path to validate the step (present in /scripts/validation directory)
-- `expectedOutput`: Expected return code (usually "0" for success)
-- `weightage`: Point value for this verification step
+- `verificationScriptFile`: Script file name under `scripts/validation/`
+- `expectedOutput`: Legacy field (usually `"0"`); grading currently treats exit code `0` as pass and any non-zero exit as fail
+- `weightage`: Point value for this verification step; the weighted total determines the percentage score
 
 ## Step 4: Create Setup and Verification Scripts
 
@@ -233,6 +231,21 @@ else
 fi
 ```
 
+### Script environment notes
+
+- Setup scripts run sequentially from `/tmp/exam-assets/scripts/setup/q*_setup.sh`
+  after the cluster is ready, with `KUBECONFIG` set. Non-zero exit fails
+  preparation.
+- Validation scripts run from
+  `/tmp/exam-assets/scripts/validation/<verificationScriptFile>` with
+  `KUBECONFIG` set; exit `0` passes and non-zero fails.
+- Scripts reached over SSH do not inherit container `ENV`; use the jumphost
+  `/etc/ckx-env` or the cluster host helpers as existing labs do.
+- At container start, `facilitator/entrypoint.sh` packages each lab's
+  `scripts/` tree into `assets.tar.gz` and removes `scripts/` inside the
+  container. Rebuild `facilitator` after editing lab scripts; a local
+  non-Docker facilitator does not create this tarball automatically.
+
 ## Step 5: Create Answers File
 
 Create an `answers.md` file containing solutions to your questions. This file will be displayed directly to students when they view the exam answers.
@@ -256,20 +269,22 @@ Finally, add your lab to the main `labs.json` file:
       "category": "CKAD",
       "description": "Practice advanced deployment patterns and strategies",
       "warmUpTimeInSeconds": 60,
-      "difficulty": "medium"
+      "difficulty": "Medium",
+      "examDurationInMinutes": 120
     }
   ]
 }
 ```
 
 Parameters:
-- `id`: Unique identifier (should match directory structure)
-- `assetPath`: Path to lab resources
+- `id`: Unique identifier (should match the directory structure)
+- `assetPath`: Path to lab resources, relative to `facilitator/`
 - `name`: Display name for the lab
-- `category`: Lab category (CKAD, CKA, CKS, etc.)
+- `category`: Lab category (`CKAD`, `CKA`, `CKS`, `KCNA`, `KCSA`, `Playground`, etc.)
 - `description`: Brief description of the lab content
-- `warmUpTimeInSeconds`: Preparation time before exam starts
-- `difficulty`: Difficulty level (easy, medium, hard)
+- `warmUpTimeInSeconds`: Expected preparation time used for status/progress hints
+- `difficulty`: Display value (`Easy`, `Medium`, `Hard`)
+- `examDurationInMinutes`: Hard-stop timer duration in minutes; required for timed labs
 
 ## Multiple-Choice (MCQ) Labs
 
@@ -308,9 +323,9 @@ Labs can also be pure multiple-choice mock exams (like `kcna-001`) that need no 
 ```
 
 - `answer` is the **letter** of the correct option (A-D).
-- `domain` powers the domain-wise performance breakdown on the results page - group questions by exam blueprint area.
-- `answer` and `explanation` are **stripped server-side** before questions reach the browser (students can't read them from the API), and explanations are revealed on the results page after grading.
-- Each question is worth 1 point; `totalPossibleScore` equals the question count.
+- `domain` powers the domain-wise performance breakdown on the results page; group questions by exam blueprint area.
+- `answer` and `explanation` are **stripped server-side** before questions reach the browser, and explanations are revealed on the results page after grading.
+- Each question is worth 1 point; `totalPossibleScore` equals the question count. MCQ labs use equal weights for every question.
 
 ### How grading works
 
@@ -336,8 +351,8 @@ A playground (like `playground-001`) is a question-free sandbox: a real multi-no
 
 ### How it behaves
 
-- **Registry**: add a `labs.json` entry with its own category (e.g. `Playground`) and `examDurationInMinutes` - this is the hard-stop session length (minutes).
-- **Frontend** (`app/public/js/exam.js`): when `labType === 'playground'`, the question panel and divider are hidden, the start/confirm/end modals use session wording, and the timer's 0:00 handler calls `terminateSession` (not `evaluate`) - the cluster is deleted immediately and the end modal offers *Back to Home* instead of *View Results*. The **End Session** button follows the same terminate path.
+- **Registry**: add a `labs.json` entry with its own category (e.g. `Playground`) and `examDurationInMinutes` — this is the hard-stop session length in minutes.
+- **Frontend** (`app/public/js/exam.js`): when `labType === 'playground'`, the question panel and divider are hidden, the start/confirm/end modals use session wording, and the timer's 0:00 handler calls `terminateSession` (not `evaluate`) — the cluster is deleted immediately and the end modal offers *Back to Home* instead of *View Results*. The **End Session** button follows the same terminate path.
 - **Facilitator**: `evaluateExam` detects a playground and delegates to `endExam` instead of grading - a defensive guard, since the frontend never calls evaluate for a sandbox.
 
 ## Best Practices
@@ -364,9 +379,10 @@ Before submitting your lab:
 
 ## Contribution Process
 
-1. Fork the CK-X Simulator repository
-2. Add your lab following these guidelines
-3. Test thoroughly
-4. Submit a pull request with a description of your lab
+1. Fork the CK-X Simulator repository.
+2. Add your lab following these guidelines.
+3. Test thoroughly.
+4. Submit a pull request with a description of your lab and test evidence.
 
-Thank you for contributing to the CK-X community! 
+See [Contributing](contributing.md) for the repository workflow and PR
+requirements.

@@ -149,7 +149,7 @@ else
     if [ -n "$daemon_proxy" ]; then
       ok 'Docker daemon proxy is configured'
     else
-      warning 'Docker daemon has no proxy configured; image pulls may fail (see docs/proxy.md)'
+      warning 'Docker daemon has no proxy configured; image pulls may fail (see docs/guides/proxy.md)'
     fi
     proxy_bypass=${CKX_NO_PROXY:-}
     if [ -n "$proxy_bypass" ]; then

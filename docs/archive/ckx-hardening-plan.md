@@ -1,4 +1,7 @@
 # CK-X Reliability, Security, and UX Hardening Implementation Plan
+> **Historical record.** This document is kept for history and rationale.
+> Paths and status statements reflect the time it was written; see
+> [the documentation index](../README.md) for current documentation.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
@@ -8,7 +11,7 @@
 
 **Tech Stack:** Node 22, Express 4, Redis 7, Docker Compose v2, Nginx, `node:test`, Bash, GitHub Actions.
 
-**Spec:** `docs/superpowers/specs/2026-12-15-ckx-hardening-design.md`
+**Spec:** [`ckx-hardening-design.md`](ckx-hardening-design.md)
 
 **Status (2026-12-17):** Complete. All three phases merged to `master` (PRs #1–#5); final verification passed.
 

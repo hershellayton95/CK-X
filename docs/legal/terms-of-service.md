@@ -20,11 +20,11 @@ CK-X is **not affiliated with, endorsed by, or associated with the Cloud Native 
 ## 5. Data Collection & Privacy
 - CK-X collects minimal data necessary for improving the simulator.
 - We **do not** sell, share, or misuse user data.
-- See our [Privacy Policy](PRIVACY_POLICY.md) for more details.
+- See our [Privacy Policy](privacy-policy.md) for more details.
 
 ## 6. Contributions
 - Contributions to CK-X are welcome.
-- By submitting code or content, you agree that it can be used and distributed under the CK-X project’s open-source license.
+- By submitting code or content, you agree that it can be used and distributed under the CK-X project's license (Business Source License 1.1).
 
 ## 7. Security Disclaimer
 - CK-X is designed for educational use only and should **not** be deployed in production environments.

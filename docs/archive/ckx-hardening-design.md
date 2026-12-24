@@ -1,4 +1,7 @@
 # CK-X Reliability, Security, and UX Hardening Design
+> **Historical record.** This document is kept for history and rationale.
+> Paths and status statements reflect the time it was written; see
+> [the documentation index](../README.md) for current documentation.
 
 Date: 2026-12-15
 Status: Draft for approval

@@ -21,7 +21,7 @@ images takes longer.
 
 - Docker Engine with the Compose v2 plugin and access to the Docker socket
 - the kernel modules required by nested k3s (`vxlan`, `br_netfilter`,
-  `xt_comment`, `xt_multiport`, `xt_addrtype`); see `docs/multisession.md`
+  `xt_comment`, `xt_multiport`, `xt_addrtype`); see `docs/guides/multisession.md`
 - at least 12 GB of free RAM for two concurrent labs plus the control plane
 - `python3`, `curl`, `tar`, and `openssl` on the host
 

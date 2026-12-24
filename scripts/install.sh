@@ -601,7 +601,7 @@ main() {
         echo -e "${YELLOW}Pulling Docker images (${SELECTED_VERSION})...${NC}"
         if ! docker compose pull; then
             echo -e "${RED}✗ Failed to pull Docker images${NC}" >&2
-            echo -e "${YELLOW}If this host only reaches the internet through a proxy, configure the Docker daemon proxy too (docs/proxy.md), then rerun.${NC}" >&2
+            echo -e "${YELLOW}If this host only reaches the internet through a proxy, configure the Docker daemon proxy too (docs/guides/proxy.md), then rerun.${NC}" >&2
             exit 1
         fi
         echo -e "${GREEN}✓ Docker images pulled successfully${NC}"

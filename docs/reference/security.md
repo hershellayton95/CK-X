@@ -55,7 +55,7 @@ Generate each value independently, for example `openssl rand -hex 32`. Do not
 reuse the admin token. `.env` is git-ignored; do not commit it or paste its
 values into issues. Rotating `SESSION_SECRET` invalidates active cookies;
 rotating `INTERNAL_TOKEN` requires reaping or restarting live sessions (see
-[multisession.md](multisession.md)).
+[Multisession](../guides/multisession.md)).
 
 ## Operator checks
 

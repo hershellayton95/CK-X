@@ -199,7 +199,8 @@ and warns on non-`Linux/amd64` hosts and residual HTTP(S) proxy variables.
     `offline-registry`.
   - Mounts the bundle read-only at `/opt/ckx-offline` in `facilitator`,
     `jumphost`, and `k8s-api-server`; mounts `docs-site/` into `nginx` and sets
-    `CKX_DOCS_URL=/docs-site/docs/home/` on `webapp`.
+    `CKX_DOCS_URL=/docs-site/docs/home/` on `webapp` (and
+    `http://nginx/docs-site/docs/home/` on `remote-desktop`).
   - Clears proxy variables on services and sets `pull_policy: never`.
   - Keeps the registry off candidate-facing networks; only the facilitator,
     jumphost, and cluster host attach to it.
@@ -328,7 +329,7 @@ bind-mounted read-only.
   The lab that starts its own `registry:2` inside a session uses a container
   network port and does not conflict with CK-X's internal registry.
 - The bundle is mounted read-only into the services that need it. The host
-  Docker socket boundary described in [security.md](security.md) is unchanged;
+  Docker socket boundary described in [Security model](../reference/security.md) is unchanged;
   the facilitator still reaches Docker only through `docker-socket-proxy`.
 - Proxy variables are cleared in offline Compose services so stale corporate
   proxy settings cannot break local registry or cluster traffic.
@@ -350,6 +351,6 @@ bind-mounted read-only.
 | Export fails with `toomanyrequests` | Missing images could not be pulled. Authenticate with `docker login` or use `--skip-pull` after pre-pulling/mirroring, then re-export. |
 | Export fails on chart download | Pass `--charts-dir <dir>` with the four `.tgz` files, or retry when the chart repositories are reachable. |
 
-See [multisession.md](multisession.md) for concurrent-session capacity and
-operations, [proxy.md](proxy.md) for online proxy deployments, and
-[security.md](security.md) for the Docker socket threat model.
+See [Multisession](multisession.md) for concurrent-session capacity and
+operations, [HTTP proxy](proxy.md) for online proxy deployments, and
+[Security model](../reference/security.md) for the Docker socket threat model.

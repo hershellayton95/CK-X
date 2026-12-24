@@ -114,13 +114,13 @@ test('documents and env example cover offline mode', () => {
   for (const key of ['CKX_OFFLINE=false', 'CKX_OFFLINE_HOST_DIR=', 'CKX_OFFLINE_DIR=/opt/ckx-offline', 'CKX_OFFLINE_REGISTRY=offline-registry:5000']) {
     assert.ok(envExample.includes(key), `missing ${key}`);
   }
-  const offlineDoc = read('docs/offline.md');
+  const offlineDoc = read('docs/guides/offline.md');
   for (const term of ['offline-bundle.sh export', 'install.sh --offline --bundle', 'compose-deploy.sh --offline --bundle', 'Linux/amd64', '--no-build --pull never']) {
-    assert.ok(offlineDoc.includes(term), `docs/offline.md missing ${term}`);
+    assert.ok(offlineDoc.includes(term), `docs/guides/offline.md missing ${term}`);
   }
-  assert.match(read('README.md'), /docs\/offline\.md/);
-  assert.match(read('docs/proxy.md'), /docs\/offline\.md|offline\.md/);
-  assert.match(read('docs/multisession.md'), /offline\.md/);
+  assert.match(read('README.md'), /docs\/guides\/offline\.md/);
+  assert.match(read('docs/guides/proxy.md'), /docs\/offline\.md|offline\.md/);
+  assert.match(read('docs/guides/multisession.md'), /offline\.md/);
 });
 
 test('offline documentation snapshot is served locally and wired into the exam UI', () => {
@@ -154,6 +154,6 @@ test('offline documentation snapshot is served locally and wired into the exam U
   assert.match(firefoxStartup, /CKX_ONLINE_DOCS_URL/);
   assert.match(read('docker-compose.yaml'), /nginx:[\s\S]*?- ckx-sessions/);
 
-  assert.match(read('docs/offline.md'), /Kubernetes Documentation \(Offline\)/);
-  assert.match(read('docs/offline.md'), /Kubernetes Documentation \(Online\)/);
+  assert.match(read('docs/guides/offline.md'), /Kubernetes Documentation \(Offline\)/);
+  assert.match(read('docs/guides/offline.md'), /Kubernetes Documentation \(Online\)/);
 });
