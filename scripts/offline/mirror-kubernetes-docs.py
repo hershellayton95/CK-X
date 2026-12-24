@@ -92,6 +92,10 @@ SEARCH_PAGE_ATTR_RE = re.compile(
     r"""(?i)(\bdata-search-page\s*=\s*)("[^"]*"|'[^']*'|[^\s"'=<>`]+)"""
 )
 CSS_URL_RE = re.compile(r"""(?i)(url\(\s*)(["']?)([^)"']+)(\2\s*\))""")
+INTEGRITY_ATTR_RE = re.compile(
+    r"""(?i)\s+\bintegrity\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)"""
+)
+OPEN_TAG_RE = re.compile(r"(?s)<[a-zA-Z][^>]*>")
 MANIFEST_URL_RE = re.compile(r'"(/[^"]+)"')
 RAW_ELEMENT_RE = re.compile(r"(?is)<(script|style)\b[^>]*>.*?</\1\s*>")
 COMMENT_RE = re.compile(r"(?s)<!--.*?-->")
@@ -294,6 +298,12 @@ def extract_css_references(text, css_path):
 
 
 def rewrite_html_fragment(text, docs_map, asset_map, current_path):
+    # Rewritten CSS assets change bytes, which invalidates upstream SRI hashes.
+    # Strip integrity attributes from local tags so browsers accept them.
+    text = OPEN_TAG_RE.sub(
+        lambda match: INTEGRITY_ATTR_RE.sub("", match.group(0)), text
+    )
+
     def replace_attr(match):
         prefix = match.group(1)
         token = match.group(2)
