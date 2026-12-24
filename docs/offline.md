@@ -215,15 +215,19 @@ and warns on non-`Linux/amd64` hosts and residual HTTP(S) proxy variables.
     `docs-site/` directory (`/docs-site` redirects to `/docs-site/docs/home/`).
   - The webapp exposes `/api/ui-config`; on the exam page the **Kubernetes
     Documentation** link switches to `/docs-site/docs/home/` and is labelled
-    `Kubernetes Documentation (Offline)` when `CKX_OFFLINE=true`. Online
-    deployments keep the upstream `https://kubernetes.io/docs/home/` link.
+    `Kubernetes Documentation (Offline)` when `CKX_OFFLINE=true`, while an
+    additional **Kubernetes Documentation (Online)** menu entry keeps the
+    upstream `https://kubernetes.io/docs/home/` available. Override the online
+    URL with `CKX_ONLINE_DOCS_URL` on `webapp` if needed. Online deployments
+    keep only the upstream link.
   - The in-page search box is rewritten to the local `/docs-site/search/`
     page and runs against the bundled English Pagefind index; search results
     are restricted to documentation pages.
   - In the browser desktop container, Firefox starts on
-    `http://nginx/docs-site/docs/home/` and shows a
-    **Kubernetes Documentation (Offline)** bookmark in its toolbar when
-    `CKX_OFFLINE=true`.
+    `http://nginx/docs-site/docs/home/` and shows both
+    **Kubernetes Documentation (Offline)** and
+    **Kubernetes Documentation (Online)** bookmarks in its toolbar when
+    `CKX_OFFLINE=true`. `CKX_ONLINE_DOCS_URL` overrides the online bookmark.
   - External links inside the snapshot (for example GitHub "edit this page"
     links) and the separate Linux Foundation **Exam Instructions** link remain
     external; all Kubernetes documentation navigation and assets are local.

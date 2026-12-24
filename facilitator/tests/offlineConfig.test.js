@@ -131,21 +131,29 @@ test('offline documentation snapshot is served locally and wired into the exam U
 
   const routes = read('app/services/route-service.js');
   assert.match(routes, /\/api\/ui-config/);
+  assert.match(routes, /CKX_ONLINE_DOCS_URL/);
+  assert.match(routes, /onlineDocsUrl/);
   assert.match(routes, /CKX_DOCS_URL/);
   assert.match(routes, /https:\/\/kubernetes\.io\/docs\/home\//);
 
   const examHtml = read('app/public/exam.html');
   assert.match(examHtml, /id="kubernetesDocsLink"/);
+  assert.match(examHtml, /id="kubernetesOnlineDocsLink"/);
+  assert.match(examHtml, /Kubernetes Documentation \(Online\)/);
   assert.match(examHtml, /https:\/\/kubernetes\.io\/docs\/home\//);
 
   const examJs = read('app/public/js/exam.js');
   assert.match(examJs, /api\/ui-config/);
   assert.match(examJs, /Kubernetes Documentation \(Offline\)/);
+  assert.match(examJs, /onlineDocsUrl/);
+  assert.match(examJs, /onlineDocsItem\.hidden = false/);
 
   const firefoxStartup = read('remote-desktop/startup.sh');
   assert.match(firefoxStartup, /Kubernetes Documentation \(Offline\)/);
-  assert.match(firefoxStartup, /CKX_DOCS_URL/);
+  assert.match(firefoxStartup, /Kubernetes Documentation \(Online\)/);
+  assert.match(firefoxStartup, /CKX_ONLINE_DOCS_URL/);
   assert.match(read('docker-compose.yaml'), /nginx:[\s\S]*?- ckx-sessions/);
 
   assert.match(read('docs/offline.md'), /Kubernetes Documentation \(Offline\)/);
+  assert.match(read('docs/offline.md'), /Kubernetes Documentation \(Online\)/);
 });

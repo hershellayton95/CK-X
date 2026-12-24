@@ -49,13 +49,16 @@ class RouteService {
             res.status(200).json({ status: 'ok', message: 'Service is healthy' });
         });
 
-        // Browser UI configuration. Offline deployments point documentation
-        // links at the static docs snapshot served by nginx; online deployments
-        // keep the upstream Kubernetes documentation URL.
+        // Browser UI configuration. Offline deployments point the primary
+        // documentation link at the static docs snapshot served by nginx while
+        // also exposing the upstream online documentation URL; online
+        // deployments keep only the upstream Kubernetes documentation URL.
         app.get('/api/ui-config', (req, res) => {
+            const onlineDocsUrl = process.env.CKX_ONLINE_DOCS_URL || 'https://kubernetes.io/docs/home/';
             res.json({
                 offline: process.env.CKX_OFFLINE === 'true',
-                docsUrl: process.env.CKX_DOCS_URL || 'https://kubernetes.io/docs/home/'
+                docsUrl: process.env.CKX_DOCS_URL || onlineDocsUrl,
+                onlineDocsUrl
             });
         });
 

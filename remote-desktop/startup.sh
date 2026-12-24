@@ -103,6 +103,7 @@ if offline_docs:
     docs_url = (os.environ.get("CKX_DOCS_URL") or "").strip() or "http://nginx/docs-site/docs/home/"
     if docs_url.startswith("/"):
         docs_url = "http://nginx" + docs_url
+    online_docs_url = (os.environ.get("CKX_ONLINE_DOCS_URL") or "").strip() or "https://kubernetes.io/docs/home/"
     policies["Homepage"] = {
         "URL": docs_url,
         "StartPage": "homepage",
@@ -112,15 +113,25 @@ if offline_docs:
     bookmarks = policies.get("Bookmarks")
     if not isinstance(bookmarks, list):
         bookmarks = []
+    managed_titles = {
+        "Kubernetes Documentation (Offline)",
+        "Kubernetes Documentation (Online)",
+    }
     bookmarks = [
         item for item in bookmarks
-        if not (isinstance(item, dict) and item.get("Title") == "Kubernetes Documentation (Offline)")
+        if not (isinstance(item, dict) and item.get("Title") in managed_titles)
     ]
     bookmarks.append({
         "Title": "Kubernetes Documentation (Offline)",
         "URL": docs_url,
         "Placement": "toolbar",
     })
+    if online_docs_url and online_docs_url != docs_url:
+        bookmarks.append({
+            "Title": "Kubernetes Documentation (Online)",
+            "URL": online_docs_url,
+            "Placement": "toolbar",
+        })
     policies["Bookmarks"] = bookmarks
 
 with open(policy_path, "w", encoding="utf-8") as fh:
